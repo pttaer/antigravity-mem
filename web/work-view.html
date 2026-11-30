@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Work · Antigravity Memory</title>
+  <link rel="icon" type="image/svg+xml" href="/antigravity-logomark.svg" />
+  <link rel="stylesheet" href="/theme.css" />
+  <script>
+    (function () {
+      try {
+        var c = localStorage.getItem('antigravity-mem:theme') || 'system';
+        var r = c === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : c;
+        document.documentElement.setAttribute('data-theme', r);
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    .wv-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); max-width: 1360px; margin: 0 auto; min-height: calc(100vh - 57px); }
+    .wv-sidebar { border-right: 1px solid var(--border-subtle); padding: 20px 14px; display: flex; flex-direction: column; gap: 18px; }
+    .nav-group-label { font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); padding: 0 10px 6px; }
+    .nav-btn {
+      width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 11px; border-radius: 9px; border: 1px solid transparent; background: transparent;
+      color: var(--text-secondary); font-size: 13px; font-weight: 500; cursor: pointer; text-align: left;
+    }
+    .nav-btn:hover { background: var(--bg-elevated); color: var(--text-primary); }
+    .nav-btn.active { background: var(--accent-primary-soft); border-color: color-mix(in srgb, var(--accent-primary) 55%, transparent); color: var(--text-primary); font-weight: 600; }
+    .wv-main { padding: 24px 30px 96px; min-width: 0; }
+    .sec-head { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); margin: 0 0 10px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .progress-track { height: 5px; border-radius: 999px; background: var(--bg-elevated); overflow: hidden; margin: 10px 0 6px; }
+    .progress-fill { height: 100%; background: var(--accent-blue); border-radius: 999px; transition: width 0.25s ease; }
+    .progress-fill.shipped { background: var(--accent-green); }
+    .agent-move-box { padding: 9px 11px; border-radius: 8px; background: var(--bg-elevated); border: 1px solid var(--border-subtle); font-size: 12.5px; color: var(--text-secondary); margin-top: 8px; }
+    .agent-move-label { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-bottom: 2px; }
+    .focus-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; }
+    .focus-card.full-art { flex-direction: column; align-items: stretch; }
+    .focus-thumb-compact { width: 58px; height: 44px; border-radius: 8px; overflow: hidden; flex-shrink: 0; border: 1px solid var(--border-subtle); background: var(--bg-elevated); }
+    .focus-thumb-full { width: 100%; height: 90px; border-radius: 9px; overflow: hidden; border: 1px solid var(--border-subtle); background: var(--bg-elevated); }
+    .focus-thumb-compact svg, .focus-thumb-full svg { width: 100%; height: 100%; display: block; }
+    .focus-title { font-weight: 600; font-size: 14.5px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .focus-desc { font-size: 12.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 3px; }
+    .focus-toolbar { display: flex; flex-direction: column; gap: 10px; margin: 14px 0 16px; }
+    .focus-search-wrap { position: relative; max-width: 360px; width: 100%; }
+    .focus-search-wrap svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; color: var(--text-muted); pointer-events: none; }
+    .focus-search-wrap input { width: 100%; padding-left: 34px; }
+    .bucket-toggle { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--border-subtle); background: var(--bg-surface); font-size: 13px; font-weight: 600; cursor: pointer; margin-top: 8px; }
+    .bucket-toggle:hover { background: var(--bg-elevated); }
+    .rules-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; align-items: start; }
+    .bar-row { display: grid; grid-template-columns: 80px minmax(0, 1fr) 44px; align-items: center; gap: 10px; font-size: 12.5px; margin-bottom: 8px; }
+    .bar-track { height: 10px; border-radius: 999px; background: var(--bg-elevated); overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--accent-primary); border-radius: 999px; }
+    .collapsible-sec { border: 1px solid var(--border-subtle); border-radius: 10px; margin-top: 10px; overflow: hidden; }
+    .collapsible-head { width: 100%; display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; background: var(--bg-elevated); border: none; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+    .collapsible-body { padding: 10px 12px; font-size: 12.5px; color: var(--text-secondary); background: var(--bg-surface); }
+    @media (max-width: 960px) {
+      .wv-layout { grid-template-columns: 1fr; }
+      .wv-sidebar { border-right: none; border-bottom: 1px solid var(--border-subtle); flex-direction: row; flex-wrap: wrap; padding: 12px; }
+      .grid-2, .rules-layout { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+      .wv-sidebar {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        gap: 12px;
+        padding: 10px 12px;
+      }
+      .wv-sidebar > div {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+      .nav-group-label { padding: 0 4px 0 0; }
+      .nav-btn { width: auto; white-space: nowrap; padding: 6px 10px; }
+      .wv-main { padding: 14px 12px 84px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <script src="/work-view-bundle.js"></script>
+</body>
+</html>

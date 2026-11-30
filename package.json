@@ -1,0 +1,71 @@
+{
+  "name": "antigravity-memory",
+  "version": "0.2.0",
+  "description": "Persistent memory layer for AI coding tools — never lose context across sessions",
+  "author": "Keyut Shah",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/keyut-shah/gemini-mem.git"
+  },
+  "homepage": "https://github.com/keyut-shah/gemini-mem#readme",
+  "bugs": {
+    "url": "https://github.com/keyut-shah/gemini-mem/issues"
+  },
+  "bin": {
+    "antigravity-mem": "./dist/cli/index.js",
+    "antigravity-memory": "./dist/cli/index.js"
+  },
+  "files": [
+    "plugin.json",
+    "assets/**/*",
+    "dist/**/*",
+    "skills/**/*",
+    "rules/**/*",
+    "web/**/*"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/build-mcp-app.mjs && node scripts/build-web.mjs",
+    "build:mcp-app": "node scripts/build-mcp-app.mjs",
+    "build:web": "node scripts/build-web.mjs",
+    "setup": "npm run build && node dist/cli/index.js init -y",
+    "dev": "ts-node src/cli/index.ts",
+    "init": "ts-node src/cli/index.ts init",
+    "api": "ts-node src/worker/daemon.ts",
+    "daemon": "ts-node src/worker/daemon.ts",
+    "mcp": "ts-node src/mcp/server.ts",
+    "prepublishOnly": "npm run build",
+    "test": "ts-node test/test-all-phases.ts",
+    "test:unit": "ts-node test/test-memory.ts",
+    "test:architecture": "ts-node test/test-architecture.ts"
+  },
+  "keywords": [
+    "antigravity",
+    "gemini",
+    "memory",
+    "context",
+    "mcp",
+    "ai",
+    "coding",
+    "ide"
+  ],
+  "dependencies": {
+    "@google/generative-ai": "^0.11.0",
+    "@modelcontextprotocol/ext-apps": "^2.0.4",
+    "@modelcontextprotocol/sdk": "^1.26.0",
+    "better-sqlite3": "^12.6.2",
+    "commander": "^12.1.0",
+    "dotenv": "^16.4.5",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^22.7.4",
+    "esbuild": "^0.28.2",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.6.3"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

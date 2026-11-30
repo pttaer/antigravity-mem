@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Antigravity Memory</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg-primary: var(--color-background-primary, #f8fafc);
+      --bg-secondary: var(--color-background-secondary, #ffffff);
+      --bg-tertiary: var(--color-background-tertiary, #f1f5f9);
+      --bg-info: var(--color-background-info, rgba(56, 189, 248, 0.12));
+      --bg-success: var(--color-background-success, rgba(22, 163, 74, 0.12));
+      --bg-warning: var(--color-background-warning, rgba(217, 119, 6, 0.12));
+      --bg-danger: var(--color-background-danger, rgba(220, 38, 38, 0.12));
+      --text-primary: var(--color-text-primary, #0f172a);
+      --text-secondary: var(--color-text-secondary, #475569);
+      --text-tertiary: var(--color-text-tertiary, #576375);
+      --text-info: var(--color-text-info, #3b66e0);
+      --text-success: var(--color-text-success, #1a7f37);
+      --text-warning: var(--color-text-warning, #9a6700);
+      --text-danger: var(--color-text-danger, #cf222e);
+      --border-primary: var(--color-border-primary, #cbd5e1);
+      --border-secondary: var(--color-border-secondary, #e2e8f0);
+      --ring-primary: var(--color-ring-primary, #3b66e0);
+      --font: var(--font-sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    [data-theme="dark"] {
+      --bg-primary: var(--color-background-primary, #0e1015);
+      --bg-secondary: var(--color-background-secondary, #151821);
+      --bg-tertiary: var(--color-background-tertiary, #1c202b);
+      --text-primary: var(--color-text-primary, #f1f5f9);
+      --text-secondary: var(--color-text-secondary, #94a3b8);
+      --text-tertiary: var(--color-text-tertiary, #8896ab);
+      --text-info: var(--color-text-info, #38bdf8);
+      --text-success: var(--color-text-success, #4ade80);
+      --text-warning: var(--color-text-warning, #fbbf24);
+      --text-danger: var(--color-text-danger, #f87171);
+      --border-primary: var(--color-border-primary, #2c3344);
+      --border-secondary: var(--color-border-secondary, #212633);
+      --ring-primary: var(--color-ring-primary, #3b66e0);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 12px 14px 18px;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      font-family: var(--font);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-secondary);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      font-size: 14px;
+    }
+    .brand svg { width: 20px; height: 20px; flex-shrink: 0; }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+    select, input, button {
+      font-family: inherit;
+      font-size: 12px;
+      color: var(--text-primary);
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-primary);
+      border-radius: 6px;
+      padding: 5px 8px;
+    }
+    select:focus, input:focus, button:focus-visible {
+      outline: 2px solid var(--ring-primary);
+      outline-offset: 1px;
+    }
+    button { cursor: pointer; font-weight: 500; }
+    button:hover:not(:disabled) { background: var(--bg-tertiary); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.primary {
+      background: var(--ring-primary);
+      color: #ffffff;
+      border-color: var(--ring-primary);
+    }
+    button.primary:hover:not(:disabled) { filter: brightness(1.08); }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+      gap: 8px;
+      margin: 10px 0;
+    }
+    .stat {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-secondary);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .stat-label { font-size: 11px; color: var(--text-tertiary); }
+    .stat-value { font-size: 16px; font-weight: 600; margin-top: 2px; }
+
+    .tabs-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin: 8px 0 10px;
+    }
+    .tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+    .tab {
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      padding: 5px 10px;
+      color: var(--text-secondary);
+    }
+    .tab.active {
+      background: var(--bg-secondary);
+      border-color: var(--border-primary);
+      color: var(--text-primary);
+    }
+
+    .search-box {
+      display: flex;
+      flex: 1 1 220px;
+      max-width: 360px;
+      gap: 6px;
+    }
+    .search-box input { flex: 1; min-width: 120px; }
+
+    .settings-panel {
+      display: none;
+      margin-bottom: 10px;
+      padding: 10px 12px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-primary);
+      border-radius: 8px;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: end;
+    }
+    .settings-panel.open { display: flex; }
+    .field { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--text-secondary); }
+    .field input { width: 120px; }
+
+    .status-line {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+      min-height: 18px;
+    }
+    .list { display: flex; flex-direction: column; gap: 8px; }
+    .card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-secondary);
+      border-radius: 8px;
+      padding: 10px 12px;
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+    .card:hover {
+      border-color: var(--ring-primary);
+    }
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+    .card-title { font-weight: 600; font-size: 13px; word-break: break-word; }
+    .card-meta { font-size: 11px; color: var(--text-tertiary); font-family: var(--mono); }
+    .badges { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+    .badge {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      background: var(--bg-tertiary);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-primary);
+    }
+    .badge.info { background: var(--bg-info); color: var(--text-info); border-color: transparent; }
+    .badge.success { background: var(--bg-success); color: var(--text-success); border-color: transparent; }
+    .badge.warning { background: var(--bg-warning); color: var(--text-warning); border-color: transparent; }
+    .badge.danger { background: var(--bg-danger); color: var(--text-danger); border-color: transparent; }
+
+    .card-body {
+      font-size: 12px;
+      color: var(--text-secondary);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+    .file-chip {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border-primary);
+      color: var(--text-primary);
+      cursor: pointer;
+    }
+    .file-chip:hover { border-color: var(--ring-primary); }
+
+    .card-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .card-actions button { font-size: 11px; padding: 3px 8px; }
+
+    .pager {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    .empty {
+      text-align: center;
+      padding: 24px 12px;
+      color: var(--text-tertiary);
+      background: var(--bg-secondary);
+      border: 1px dashed var(--border-primary);
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="ag-mcp-grad" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#38bdf8"/>
+            <stop offset="100%" stop-color="#a855f7"/>
+          </linearGradient>
+        </defs>
+        <circle cx="16" cy="16" r="14" stroke="url(#ag-mcp-grad)" stroke-width="1.5" opacity="0.35"/>
+        <ellipse cx="16" cy="16" rx="13" ry="5" stroke="url(#ag-mcp-grad)" stroke-width="1.8" transform="rotate(-30 16 16)"/>
+        <ellipse cx="16" cy="16" rx="13" ry="5" stroke="url(#ag-mcp-grad)" stroke-width="1.8" transform="rotate(30 16 16)"/>
+        <circle cx="16" cy="16" r="3.8" fill="url(#ag-mcp-grad)"/>
+      </svg>
+      <span>Antigravity Memory</span>
+    </div>
+    <div class="controls">
+      <select id="project-select" aria-label="Project"></select>
+      <button id="refresh-btn" type="button">Refresh</button>
+      <button id="settings-btn" type="button">Settings</button>
+      <a href="http://127.0.0.1:37788/" target="_blank" rel="noopener" style="font-size:12px;padding:5px 8px;border:1px solid var(--border-primary);border-radius:6px;background:var(--bg-secondary);color:var(--text-primary);text-decoration:none;">Full UI ↗</a>
+    </div>
+  </div>
+
+  <div class="settings-panel" id="settings-panel">
+    <label class="field">
+      Recent Sessions
+      <input id="setting-recent" type="number" min="1" max="50" />
+    </label>
+    <label class="field">
+      Checkpoint Budget (chars)
+      <input id="setting-budget" type="number" min="1000" step="1000" />
+    </label>
+    <button id="save-settings-btn" class="primary" type="button">Save</button>
+  </div>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="tabs-row">
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="feed" type="button">Observations</button>
+      <button class="tab" data-tab="work" type="button">My Work</button>
+      <button class="tab" data-tab="sessions" type="button">Sessions</button>
+      <button class="tab" data-tab="notes" type="button">Notes</button>
+      <button class="tab" data-tab="rules" type="button">Rules</button>
+      <button class="tab" data-tab="story" type="button">Build Story</button>
+      <button class="tab" data-tab="search" type="button">Search</button>
+    </div>
+    <form class="search-box" id="search-form">
+      <input id="search-input" type="search" placeholder="Search memory (FTS5 + semantic)..." />
+      <button type="submit">Go</button>
+    </form>
+  </div>
+  <div class="chips" id="kind-filters" style="margin-bottom:8px;"></div>
+
+  <div class="status-line" id="status-line">Connecting to host...</div>
+  <div class="list" id="feed-list"></div>
+  <div class="pager" id="pager"></div>
+
+  <!-- BUNDLE_SCRIPT -->
+</body>
+</html>

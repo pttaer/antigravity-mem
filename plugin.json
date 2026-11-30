@@ -1,0 +1,11 @@
+{
+  "name": "antigravity-memory",
+  "displayName": "Antigravity Memory",
+  "description": "Persistent cross-session memory, layered FTS5 retrieval, and interactive Memory Viewer for Antigravity.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Open the Memory viewer for this project",
+    "Search past sessions and decisions for this codebase",
+    "Save a summary note for what we changed in this session"
+  ]
+}

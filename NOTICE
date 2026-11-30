@@ -1,0 +1,14 @@
+Antigravity Memory
+Copyright 2026 the antigravity-memory contributors
+
+This product includes software adapted from the Claude-Mem project
+(https://github.com/thedotmack/claude-mem), Copyright 2026 Alex Newman,
+licensed under the Apache License, Version 2.0. A copy of that license is
+included at THIRD_PARTY_LICENSES/claude-mem-APACHE-2.0.LICENSE.
+
+Adapted files: web/viewer.html, web/viewer-bundle.js, web/tv.html
+(dashboard UI shell — rebranded, with claude-mem's own logo assets and
+commercial promotion links removed).
+
+The rest of this project is original work, licensed under the terms in
+LICENSE.
