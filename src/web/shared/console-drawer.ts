@@ -1,4 +1,4 @@
-import { escapeHtml } from './format';
+import { ICONS, escapeHtml } from './format';
 
 export function mountConsoleDrawer(container: HTMLElement): void {
   let open = false;
@@ -11,7 +11,8 @@ export function mountConsoleDrawer(container: HTMLElement): void {
   fab.type = 'button';
   fab.className = 'console-fab';
   fab.title = 'Open memory logs';
-  fab.textContent = '>_';
+  fab.setAttribute('aria-label', 'Open memory logs');
+  fab.innerHTML = ICONS.terminal;
 
   const drawer = document.createElement('div');
   drawer.className = 'console-drawer';
@@ -31,15 +32,15 @@ export function mountConsoleDrawer(container: HTMLElement): void {
       ? logsText.split('\n').filter((line) => levelFilter === 'ALL' || line.includes(`[${levelFilter}]`))
       : [];
     drawer.innerHTML = `
-      <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 14px;border-bottom:1px solid var(--border-subtle);background:var(--bg-elevated);">
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <strong style="font-size:12.5px;">Daemon Console Logs</strong>
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:0.5rem 0.875rem;border-bottom:1px solid var(--border-subtle);background:var(--bg-elevated);">
+        <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+          <strong style="font-size:0.7812rem;">Daemon Console Logs</strong>
           ${['ALL', 'INFO', 'DEBUG', 'WARN', 'ERROR'].map((lvl) => `
             <button type="button" class="pill-btn btn sm ${levelFilter === lvl ? 'active' : ''}" data-log-lvl="${lvl}">${lvl}</button>
           `).join('')}
         </div>
-        <div style="display:flex;align-items:center;gap:8px;">
-          <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--text-secondary);cursor:pointer;">
+        <div style="display:flex;align-items:center;gap:0.5rem;">
+          <label style="display:inline-flex;align-items:center;gap:0.3125rem;font-size:0.75rem;color:var(--text-secondary);cursor:pointer;">
             <input type="checkbox" id="console-auto" ${autoRefresh ? 'checked' : ''} /> Auto-refresh
           </label>
           <button type="button" class="btn sm" id="console-refresh">Refresh</button>

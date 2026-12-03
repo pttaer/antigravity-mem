@@ -1785,6 +1785,19 @@ Antigravity Memory automatically captures what your agent does during sessions, 
     }
 
     // ─── MCP Sync & Offload Endpoints ──────────────────────────────────────────
+    if (req.method === 'POST' && url.pathname === '/api/mcp/context-status') {
+      const body = await this.parseBody(req);
+      const conversationId = typeof body.conversationId === 'string' ? body.conversationId.trim() : '';
+      if (!conversationId) {
+        return this.sendJson(res, 200, { injected: false });
+      }
+      const alreadyInjected = this.injectedContextForConversation.has(conversationId);
+      if (body.markInjected === true) {
+        this.injectedContextForConversation.add(conversationId);
+      }
+      return this.sendJson(res, 200, { injected: alreadyInjected });
+    }
+
     if (req.method === 'POST' && url.pathname === '/api/mcp/compress') {
       const body = await this.parseBody(req);
       const observationId = body.observationId as string | undefined;
@@ -1922,6 +1935,24 @@ Antigravity Memory automatically captures what your agent does during sessions, 
 }
 
 if (require.main === module) {
+  const logFile = process.env.ANTIGRAVITY_MEM_LOG;
+  if (logFile) {
+    try {
+      fs.mkdirSync(path.dirname(logFile), { recursive: true });
+      const stream = fs.createWriteStream(logFile, { flags: 'a' });
+      stream.on('error', () => {});
+      const origStderrWrite = process.stderr.write.bind(process.stderr);
+      const origStdoutWrite = process.stdout.write.bind(process.stdout);
+      process.stderr.write = ((chunk: any, ...rest: any[]) => {
+        try { stream.write(chunk); } catch {}
+        return origStderrWrite(chunk, ...rest);
+      }) as any;
+      process.stdout.write = ((chunk: any, ...rest: any[]) => {
+        try { stream.write(chunk); } catch {}
+        return origStdoutWrite(chunk, ...rest);
+      }) as any;
+    } catch {}
+  }
   process.on('uncaughtException', (err) => {
     console.error('[Uncaught Exception]', err);
   });

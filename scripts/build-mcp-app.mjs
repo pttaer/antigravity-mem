@@ -30,7 +30,10 @@ async function main() {
     throw new Error('Missing <!-- BUNDLE_SCRIPT --> placeholder in src/mcp-app/viewer.html');
   }
 
-  const finalHtml = template.replace('<!-- BUNDLE_SCRIPT -->', `<script>\n${jsCode}\n</script>`);
+  const finalHtml = template.replace(
+    '<!-- BUNDLE_SCRIPT -->',
+    () => `<script>\n${jsCode}\n</script>`
+  );
   fs.mkdirSync(outDir, { recursive: true });
   fs.writeFileSync(outHtmlPath, finalHtml, 'utf-8');
 

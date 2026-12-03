@@ -685,15 +685,40 @@ server.registerTool(
         sessionLine = `No active session found. Started new session: ${session.id}`;
       }
 
-      const ctx = contextBuilder.buildContext({
-        projectPath,
-        currentPrompt: userPrompt || '',
-        excludeSessionId: activeSessionId,
-      });
+      let alreadyInjected = false;
+      if (conversationId) {
+        const statusRes = await postToDaemon<{ injected: boolean }>(
+          '/api/mcp/context-status',
+          { conversationId, markInjected: true },
+          400
+        );
+        alreadyInjected = Boolean(statusRes.ok && statusRes.data?.injected);
+      }
+
       const stats = db.getStats();
       const statsLine = stats.tokensSaved > 0
         ? `\n📊 Memory stats: ${stats.sessions} sessions, ${stats.observations} observations, ~${stats.tokensSaved} tokens saved (${stats.averageCompressionPct}% avg compression).`
         : '';
+
+      if (alreadyInjected) {
+        return {
+          content: [
+            {
+              type: 'text' as const,
+              text: `${sessionLine}${statsLine}\n\n(Memory context already injected by SessionStart hook; use memory_search_index or memory_get_context if you need older details.)`,
+            },
+          ],
+        };
+      }
+
+      const settings = loadSettings(dataDir);
+      const ctx = contextBuilder.buildContext({
+        projectPath,
+        currentPrompt: userPrompt || '',
+        recentLimit: settings.recentLimit,
+        injectApprovedRules: settings.injectApprovedRules,
+        excludeSessionId: activeSessionId,
+      });
       return { content: [{ type: 'text' as const, text: `${sessionLine}${statsLine}\n\n${ctx}` }] };
     } catch (err: any) {
       console.error('[MCP] memory_session_start error:', err.message);

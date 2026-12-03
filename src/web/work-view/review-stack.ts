@@ -95,9 +95,9 @@ export function renderReviewStackView(rs: ReviewStackState): string {
   if (!rs.snapshot) {
     return `
       <div class="stack-toolbar">
-        <div class="skeleton-line" style="width:200px;height:28px;"></div>
+        <div class="skeleton-line" style="width:12.5rem;height:1.75rem;"></div>
       </div>
-      <div class="skeleton-card" style="height:260px;"></div>
+      <div class="skeleton-card" style="height:16.25rem;"></div>
     `;
   }
 
@@ -108,19 +108,19 @@ export function renderReviewStackView(rs: ReviewStackState): string {
   const seenCount = rs.snapshot.reviews.filter((r) => r.action === 'seen').length;
 
   return `
-    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.875rem;">
       <div>
-        <h1 style="margin:0;font-size:22px;">Review Stack</h1>
-        <p class="muted" style="margin:4px 0 0;">Review recent session summaries, notes, and work requests one card at a time. Shortcuts: <span class="mono">S</span> seen · <span class="mono">K</span> skip · <span class="mono">B</span> bookmark.</p>
+        <h1 style="margin:0;font-size:1.375rem;">Review Stack</h1>
+        <p class="muted" style="margin:0.25rem 0 0;">Review recent session summaries, notes, and work requests one card at a time. Shortcuts: <span class="mono">S</span> seen · <span class="mono">K</span> skip · <span class="mono">B</span> bookmark.</p>
       </div>
-      <div style="display:flex;gap:8px;align-items:center;">
+      <div style="display:flex;gap:0.5rem;align-items:center;">
         <span class="badge green">${seenCount} seen</span>
         <button type="button" class="btn sm" id="rs-toggle-history">${rs.showHistory ? 'Hide history' : `History (${rs.snapshot.followUps.length} follow-ups)`}</button>
       </div>
     </div>
 
     <div class="stack-toolbar">
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+      <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
         <div class="segmented" role="group" aria-label="Review mode">
           <button type="button" class="${rs.mode === 'work' ? 'active' : ''}" data-rs-mode="work">Review queue (${deck.pending.length})</button>
           <button type="button" class="${rs.mode === 'browse' ? 'active' : ''}" data-rs-mode="browse">Browse all (${deck.cards.length})</button>
@@ -133,53 +133,53 @@ export function renderReviewStackView(rs: ReviewStackState): string {
       ${rs.lastUndo ? `<button type="button" class="btn sm" id="rs-undo-btn">↶ Undo last</button>` : ''}
     </div>
 
-    ${rs.notice ? `<div class="badge blue" style="margin-bottom:12px;">${escapeHtml(rs.notice)}</div>` : ''}
+    ${rs.notice ? `<div class="badge blue" style="margin-bottom:0.75rem;">${escapeHtml(rs.notice)}</div>` : ''}
 
     ${!current ? `
       <div class="empty-box">
-        <div style="font-size:15px;font-weight:600;color:var(--text-primary);margin-bottom:4px;">
+        <div style="font-size:0.9375rem;font-weight:600;color:var(--text-primary);margin-bottom:0.25rem;">
           ${rs.mode === 'work' ? 'All caught up in this queue!' : 'No review cards yet.'}
         </div>
         <div>${rs.mode === 'work' ? 'Switch to Browse all to revisit older cards, or run new sessions.' : 'Summaries, saved notes, and requests will appear here.'}</div>
       </div>
     ` : `
       <article class="stack-card">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-            <span class="badge ${current.kind === 'summary' ? 'amber' : current.kind === 'note' ? 'purple' : 'blue'}">${escapeHtml(current.kind.toUpperCase())}</span>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:0.375rem;flex-wrap:wrap;">
+            <span class="badge ${current.kind === 'summary' ? 'amber' : current.kind === 'note' ? 'purple' : 'blue'}">${escapeHtml(current.kind[0].toUpperCase() + current.kind.slice(1))}</span>
             <span class="badge">${escapeHtml(current.focus)}</span>
-            <span class="muted mono" style="font-size:11.5px;">${escapeHtml(current.projectName)}</span>
+            <span class="muted mono" style="font-size:0.7188rem;">${escapeHtml(current.projectName)}</span>
           </div>
-          <span class="mono muted" style="font-size:11.5px;">
+          <span class="mono muted" style="font-size:0.7188rem;">
             ${rs.mode === 'work' ? `${deck.pending.length} left` : `${idx + 1} / ${deck.cards.length}`} · ${escapeHtml(formatShortDate(current.createdAt))} ${escapeHtml(formatClockTime(current.createdAt))}
           </span>
         </div>
 
-        <h2 style="margin:12px 0 6px;font-size:19px;">${escapeHtml(current.title)}</h2>
+        <h2 style="margin:0.75rem 0 0.375rem;font-size:1.125rem;">${escapeHtml(current.title)}</h2>
         ${current.excerpt ? `<blockquote class="stack-excerpt">${escapeHtml(current.excerpt)}</blockquote>` : ''}
 
         ${current.bullets?.length ? `
-          <ul style="margin:12px 0 0;padding-left:18px;color:var(--text-secondary);font-size:13px;">
+          <ul style="margin:0.75rem 0 0;padding-left:1.125rem;color:var(--text-secondary);font-size:0.8125rem;">
             ${current.bullets.map((b) => `<li>${escapeHtml(b)}</li>`).join('')}
           </ul>
         ` : ''}
 
         ${current.files?.length ? `
-          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;">
+          <div style="display:flex;flex-wrap:wrap;gap:0.375rem;margin-top:0.75rem;">
             ${current.files.map((f) => `<span class="badge mono">${escapeHtml(f)}</span>`).join('')}
           </div>
         ` : ''}
 
         ${rs.followUpOpen ? `
-          <form id="rs-followup-form" style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;">
-            <input id="rs-followup-input" class="input" style="flex:1;min-width:220px;" placeholder="Add follow-up reminder for this card..." required />
+          <form id="rs-followup-form" style="margin-top:0.875rem;display:flex;gap:0.5rem;flex-wrap:wrap;">
+            <input id="rs-followup-input" class="input" aria-label="Follow-up reminder" style="flex:1;min-width:13.75rem;" placeholder="Add follow-up reminder for this card..." required />
             <button type="submit" class="btn primary sm">Save follow-up</button>
             <button type="button" class="btn ghost sm" id="rs-followup-cancel">Cancel</button>
           </form>
         ` : ''}
 
         <div class="stack-actions">
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
             ${rs.mode === 'work' ? `
               <button type="button" class="btn primary" id="rs-seen-btn" ${rs.saving ? 'disabled' : ''}>✓ Mark seen</button>
               <button type="button" class="btn" id="rs-skip-btn" ${rs.saving ? 'disabled' : ''}>Skip</button>
@@ -189,7 +189,7 @@ export function renderReviewStackView(rs: ReviewStackState): string {
               <button type="button" class="btn" id="rs-next-btn" ${idx >= deck.cards.length - 1 ? 'disabled' : ''}>Next ›</button>
             `}
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
             <button type="button" class="btn sm ${bookmarked ? 'primary' : ''}" id="rs-bookmark-btn">${bookmarked ? '★ Bookmarked' : '☆ Bookmark'}</button>
             <button type="button" class="btn sm" id="rs-followup-toggle">+ Follow-up</button>
             <a class="btn sm ghost" href="/viewer#/sessions/${encodeURIComponent(current.sessionId)}">Open session →</a>
@@ -199,15 +199,15 @@ export function renderReviewStackView(rs: ReviewStackState): string {
     `}
 
     ${rs.showHistory ? `
-      <section class="card" style="margin-top:18px;">
+      <section class="card" style="margin-top:1.125rem;">
         <h3 class="sec-head">Follow-ups (${rs.snapshot.followUps.length}) &amp; Bookmarks</h3>
-        ${rs.snapshot.followUps.length === 0 ? `<div class="muted" style="font-size:13px;">No follow-ups recorded yet.</div>` : `
-          <div style="display:flex;flex-direction:column;gap:8px;">
+        ${rs.snapshot.followUps.length === 0 ? `<div class="muted" style="font-size:0.8125rem;">No follow-ups recorded yet.</div>` : `
+          <div style="display:flex;flex-direction:column;gap:0.5rem;">
             ${rs.snapshot.followUps.map((f) => `
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--border-subtle);">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:0.625rem;padding:0.5rem 0;border-bottom:1px solid var(--border-subtle);">
                 <div>
-                  <div style="font-weight:600;font-size:13px;${f.closed ? 'text-decoration:line-through;opacity:0.65;' : ''}">${escapeHtml(f.note)}</div>
-                  <div class="muted" style="font-size:11.5px;">${escapeHtml(f.cardTitle)} · ${escapeHtml(formatShortDate(f.createdAt))}</div>
+                  <div style="font-weight:600;font-size:0.8125rem;${f.closed ? 'text-decoration:line-through;opacity:0.65;' : ''}">${escapeHtml(f.note)}</div>
+                  <div class="muted" style="font-size:0.7188rem;">${escapeHtml(f.cardTitle)} · ${escapeHtml(formatShortDate(f.createdAt))}</div>
                 </div>
                 <button type="button" class="btn sm" data-rs-fu-id="${escapeHtml(f.id)}" data-rs-fu-closed="${f.closed ? '0' : '1'}">${f.closed ? 'Reopen' : 'Done'}</button>
               </div>

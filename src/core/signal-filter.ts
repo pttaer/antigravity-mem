@@ -61,7 +61,21 @@ export function cleanFocusQuote(text?: string | null): string | null {
   return collapsed;
 }
 
-export const FAST_COMPRESS_CHAR_THRESHOLD = 600;
+export const FAST_COMPRESS_CHAR_THRESHOLD = 1500;
+
+const READ_ONLY_EXPLORATION_TOOLS = new Set<string>([
+  'read_file',
+  'view_file',
+  'view_file_outline',
+  'view_code_item',
+  'list_dir',
+  'find_by_name',
+  'grep_search',
+  'ripgrep',
+  'glob',
+  'read_resource',
+  'list_resources',
+]);
 
 export interface FastCompressResult {
   skipCapture: boolean;
@@ -98,8 +112,12 @@ export function classifyAndFastCompress(
 
   const isStubResult = !resultStr || resultStr === '{"status":"completed"}';
   const effectivePayloadLen = (argsStr?.length || 0) + (isStubResult ? 0 : resultStr!.length);
+  const isReadOnlyNoError =
+    READ_ONLY_EXPLORATION_TOOLS.has(normalizedFn) &&
+    observationType !== 'bugfix' &&
+    !/\b(error|exception|failed|enoent|eacces)\b/i.test(resultStr || '');
 
-  if (effectivePayloadLen < FAST_COMPRESS_CHAR_THRESHOLD) {
+  if (effectivePayloadLen < FAST_COMPRESS_CHAR_THRESHOLD || isReadOnlyNoError) {
     const fileLabel = files.modified[0] || files.read[0];
     const parts: string[] = [title];
     if (fileLabel && !title.includes(fileLabel)) {

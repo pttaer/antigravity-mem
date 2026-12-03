@@ -64,6 +64,9 @@ const state = {
   settings: { recentLimit: 5, summaryBudgetChars: 20000 },
   canMessage: false,
   canUpdateContext: false,
+  canOpenLinks: false,
+  hasPendingContext: false,
+  selectedItems: {} as Record<string, { id: string; kind: string; title: string; body: string }>,
   loading: false,
   expandedCheckpoints: {} as Record<string, { items: any[]; index: number }>,
 };
@@ -77,6 +80,8 @@ const elBudgetInput = document.getElementById('setting-budget') as HTMLInputElem
 const elSaveSettings = document.getElementById('save-settings-btn') as HTMLButtonElement;
 const elStats = document.getElementById('stats') as HTMLDivElement;
 const elStatus = document.getElementById('status-line') as HTMLDivElement;
+const elSelectionBar = document.getElementById('selection-bar') as HTMLDivElement;
+const elFullUiLink = document.getElementById('full-ui-link') as HTMLAnchorElement | null;
 const elFeed = document.getElementById('feed-list') as HTMLDivElement;
 const elPager = document.getElementById('pager') as HTMLDivElement;
 const elSearchForm = document.getElementById('search-form') as HTMLFormElement;
@@ -132,16 +137,13 @@ function renderStats(): void {
     return;
   }
   const s = state.stats;
-  const cards = [
-    { label: 'Sessions', value: s.sessions.toLocaleString() },
-    { label: 'Observations', value: s.observations.toLocaleString() },
-    { label: 'Notes', value: s.notes.toLocaleString() },
-    { label: 'Tokens Saved', value: s.tokensSaved.toLocaleString() },
-    { label: 'Compression', value: `${s.averageCompressionPct}%` },
+  const parts = [
+    `<span><strong>${escapeHtml(s.sessions.toLocaleString())}</strong> sessions</span>`,
+    `<span><strong>${escapeHtml(s.observations.toLocaleString())}</strong> observations</span>`,
+    `<span><strong>${escapeHtml(s.notes.toLocaleString())}</strong> notes</span>`,
+    `<span><strong>~${escapeHtml(s.tokensSaved.toLocaleString())}</strong> tokens saved (${escapeHtml(String(s.averageCompressionPct))}%)</span>`,
   ];
-  elStats.innerHTML = cards
-    .map((c) => `<div class="stat"><div class="stat-label">${escapeHtml(c.label)}</div><div class="stat-value">${escapeHtml(c.value)}</div></div>`)
-    .join('');
+  elStats.innerHTML = parts.join('<span aria-hidden="true">·</span>');
 }
 
 function renderProjects(): void {
@@ -168,10 +170,29 @@ function renderTabs(): void {
     } else {
       const kinds = ['all', 'discovery', 'change', 'bugfix', 'feature', 'decision'];
       elKindFilters.innerHTML = kinds
-        .map((k) => `<button type="button" class="tab ${state.kindFilter === k ? 'active' : ''}" data-kind-filter="${k}" style="padding:3px 8px;font-size:11px;">${k === 'all' ? 'All' : k}</button>`)
+        .map((k) => `<button type="button" class="tab ${state.kindFilter === k ? 'active' : ''}" data-kind-filter="${k}" style="padding:3px 8px;font-size:11px;">${k[0].toUpperCase() + k.slice(1)}</button>`)
         .join('');
     }
   }
+}
+
+function renderSelectionBar(): void {
+  if (!elSelectionBar) return;
+  const count = Object.keys(state.selectedItems).length;
+  if (!state.canUpdateContext || (count === 0 && !state.hasPendingContext)) {
+    elSelectionBar.classList.remove('open');
+    elSelectionBar.innerHTML = '';
+    return;
+  }
+  elSelectionBar.classList.add('open');
+  elSelectionBar.innerHTML = `
+    <span>${count > 0 ? `<strong>${count}</strong> selected` : 'Context attached to next message'}</span>
+    <div class="controls">
+      ${count > 0 ? `<button type="button" class="primary" data-sel-action="attach-selected">Attach Selected (${count})</button>` : ''}
+      ${count > 0 ? `<button type="button" data-sel-action="clear-selection">Unselect</button>` : ''}
+      ${state.hasPendingContext ? `<button type="button" data-sel-action="clear-context">Clear Context</button>` : ''}
+    </div>
+  `;
 }
 
 function renderFeed(): void {
@@ -202,7 +223,9 @@ function renderFeed(): void {
     }
     if (state.canMessage) {
       actions.push(`<button type="button" data-action="ask" data-idx="${idx}">Ask in Chat</button>`);
+      actions.push(`<button type="button" data-action="new-chat" data-idx="${idx}">New Chat</button>`);
     }
+    const isSelected = Boolean(state.selectedItems[item.id]);
 
     const chkState = item.kind === 'session' ? state.expandedCheckpoints[item.id] : undefined;
     let chkHtml = '';
@@ -230,7 +253,10 @@ function renderFeed(): void {
     return `
       <div class="card">
         <div class="card-head">
-          <div class="card-title">${escapeHtml(item.title)}</div>
+          <div class="card-title-row">
+            ${state.canUpdateContext ? `<input type="checkbox" class="select-cb" data-select-idx="${idx}" aria-label="Select ${escapeHtml(item.title)}" ${isSelected ? 'checked' : ''} />` : ''}
+            <div class="card-title">${escapeHtml(item.title)}</div>
+          </div>
           <div class="badges">${badges}</div>
         </div>
         ${item.subtitle || item.timestamp ? `<div class="card-meta">${escapeHtml([item.subtitle, formatTime(item.timestamp)].filter(Boolean).join(' · '))}</div>` : ''}
@@ -411,6 +437,8 @@ elFeed.addEventListener('click', async (ev) => {
   const summaryBlock = `[Memory ${item.kind}: ${item.title} (${item.id})]\n${item.body}`;
   if (action === 'context' && state.canUpdateContext) {
     await app.updateModelContext({ content: [{ type: 'text', text: summaryBlock }] });
+    state.hasPendingContext = true;
+    renderSelectionBar();
     setStatus(`Attached "${item.title}" to next message context.`);
   } else if (action === 'ask' && state.canMessage) {
     await app.sendMessage({
@@ -418,8 +446,68 @@ elFeed.addEventListener('click', async (ev) => {
       content: [{ type: 'text', text: `Follow up on memory item ${item.id} (${item.title}):\n${item.body.slice(0, 800)}` }],
     });
     setStatus(`Sent follow-up for "${item.title}" to conversation.`);
+  } else if (action === 'new-chat' && state.canMessage) {
+    const res = await app.sendMessage({
+      role: 'user',
+      content: [{ type: 'text', text: `Continue work on ${item.kind} "${item.title}" (${item.id}):\n${item.body.slice(0, 1200)}` }],
+      _meta: { 'com.google.antigravity/message': { target: 'new' } },
+    } as any);
+    const newId = (res as any)?._meta?.['com.google.antigravity/message']?.conversationId;
+    setStatus(newId ? `Started new chat (${String(newId).slice(0, 8)}…) for "${item.title}".` : `Started new chat for "${item.title}".`);
   }
 });
+
+elFeed.addEventListener('change', (ev) => {
+  const input = ev.target as HTMLInputElement | null;
+  if (!input || !input.hasAttribute('data-select-idx')) return;
+  const idx = Number(input.getAttribute('data-select-idx'));
+  const item = state.items[idx];
+  if (!item) return;
+  if (input.checked) {
+    state.selectedItems[item.id] = { id: item.id, kind: item.kind, title: item.title, body: item.body };
+  } else {
+    delete state.selectedItems[item.id];
+  }
+  renderSelectionBar();
+});
+
+if (elSelectionBar) {
+  elSelectionBar.addEventListener('click', async (ev) => {
+    const btn = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-sel-action]');
+    const selAction = btn?.getAttribute('data-sel-action');
+    if (!selAction) return;
+    if (selAction === 'clear-selection') {
+      state.selectedItems = {};
+      renderSelectionBar();
+      renderFeed();
+    } else if (selAction === 'clear-context' && state.canUpdateContext) {
+      await app.updateModelContext({ content: [] });
+      state.hasPendingContext = false;
+      renderSelectionBar();
+      setStatus('Cleared attached context.');
+    } else if (selAction === 'attach-selected' && state.canUpdateContext) {
+      const selected = Object.values(state.selectedItems);
+      if (selected.length === 0) return;
+      const combined = selected
+        .map((s) => `[Memory ${s.kind}: ${s.title} (${s.id})]\n${s.body}`)
+        .join('\n\n---\n\n');
+      await app.updateModelContext({ content: [{ type: 'text', text: combined }] });
+      state.hasPendingContext = true;
+      renderSelectionBar();
+      setStatus(`Attached ${selected.length} memory item(s) to next message context.`);
+    }
+  });
+}
+
+if (elFullUiLink) {
+  elFullUiLink.addEventListener('click', (ev) => {
+    if (!state.canOpenLinks) return;
+    ev.preventDefault();
+    void app.openLink({ url: elFullUiLink.href }).catch(() => {
+      setStatus('Could not open Full UI link.');
+    });
+  });
+}
 
 elPager.addEventListener('click', (ev) => {
   const id = (ev.target as HTMLElement | null)?.id;
@@ -526,6 +614,8 @@ async function init(): Promise<void> {
   const caps = app.getHostCapabilities();
   state.canMessage = Boolean(caps?.message);
   state.canUpdateContext = Boolean(caps?.updateModelContext);
+  state.canOpenLinks = Boolean(caps?.openLinks);
+  renderSelectionBar();
   await refreshAll();
 }
 

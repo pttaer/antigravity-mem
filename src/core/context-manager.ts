@@ -134,9 +134,9 @@ export function formatToolTitle(
 }
 
 const MAX_NOTES_PER_SESSION = 3;
-const MAX_PROSE_SUMMARY_CHARS = 320; // fallback only, when summary_json is absent
-const MAX_CONTEXT_CHARS = 4000; // ~1000 tokens
-const MAX_INDEX_OBSERVATIONS = 25;
+const MAX_PROSE_SUMMARY_CHARS = 220; // fallback only, when summary_json is absent
+const MAX_CONTEXT_CHARS = 2400; // ~600 tokens
+const MAX_INDEX_OBSERVATIONS = 15;
 
 const TYPE_GLYPHS: Record<string, string> = {
   bugfix: '!',
@@ -267,7 +267,7 @@ function isGenericPrompt(prompt?: string): boolean {
 export class ContextManager {
   constructor(private db: MemoryDatabase) { }
 
-  buildContext({ projectPath, currentPrompt = '', recentLimit = 5, searchLimit = 3, injectApprovedRules = true, excludeSessionId }: BuildContextOptions): string {
+  buildContext({ projectPath, currentPrompt = '', recentLimit = 3, searchLimit = 2, injectApprovedRules = true, excludeSessionId }: BuildContextOptions): string {
     const candidateRecent = this.db.getRecentSessions(projectPath, Math.max(recentLimit * 3, 15));
     const candidateRelevant = currentPrompt
       ? this.db.searchSessionsRanked(projectPath, currentPrompt, Math.max(searchLimit * 2, 6))
@@ -382,8 +382,8 @@ export class ContextManager {
     }
 
     // Reserve headroom for the observation index and related notes when present.
-    const reserveForTail = (recentObservations.length > 0 ? 1100 : 0) + (relatedNotes.length > 0 ? 500 : 0);
-    const sessionCharCeiling = Math.max(1400, MAX_CONTEXT_CHARS - reserveForTail);
+    const reserveForTail = (recentObservations.length > 0 ? 650 : 0) + (relatedNotes.length > 0 ? 350 : 0);
+    const sessionCharCeiling = Math.max(900, MAX_CONTEXT_CHARS - reserveForTail);
 
     sessions.forEach((session, idx) => {
       const currentLength = parts.join('\n').length;

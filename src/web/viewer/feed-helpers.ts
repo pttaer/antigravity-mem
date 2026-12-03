@@ -75,7 +75,7 @@ export function renderInlineDeleteControl(
 ): string {
   const key = `${kind}:${targetId}`;
   if (busyKey === key) {
-    return `<span class="muted mono" style="font-size:11px;">Deleting…</span>`;
+    return `<span class="muted mono" style="font-size:0.6875rem;">Deleting…</span>`;
   }
   if (armedKey === key) {
     return `

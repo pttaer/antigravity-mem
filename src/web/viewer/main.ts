@@ -1,4 +1,5 @@
 import {
+  ICONS,
   LOGO_SVG,
   basename,
   copyToClipboard,
@@ -298,6 +299,7 @@ function badgeToneForKind(kind: string): string {
 
 function renderTopbar(): string {
   const theme = getThemeChoice();
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
   const queuePill = `<span id="viewer-proc-pill" class="badge blue" style="${state.queueDepth > 0 || state.isProcessing ? '' : 'display:none;'}">${state.queueDepth} queued</span>`;
   return `
     <header class="topbar ${state.scrolled ? 'scrolled' : ''}">
@@ -314,35 +316,45 @@ function renderTopbar(): string {
           <span class="dot ${state.sseConnected ? 'green' : 'amber'}"></span>
           ${state.sseConnected ? 'Live' : 'Connecting'}
         </span>
-        <button type="button" class="pill-btn" id="time-mode-btn" title="Toggle clock vs relative timestamps">🕒 ${state.timeMode === 'clock' ? 'Clock' : 'Relative'}</button>
+        <button type="button" class="pill-btn" id="time-mode-btn" title="Toggle clock vs relative timestamps">
+          ${ICONS.clock}
+          <span>${state.timeMode === 'clock' ? 'Clock' : 'Relative'}</span>
+        </button>
         <select id="project-select" class="select" aria-label="Project">
           <option value="all" ${state.project === 'all' ? 'selected' : ''}>All Projects</option>
           ${state.projects.map((p) => `<option value="${escapeHtml(p)}" ${state.project === p ? 'selected' : ''}>${escapeHtml(basename(p))}</option>`).join('')}
         </select>
-        <button type="button" class="pill-btn" id="settings-btn" title="Settings & Context Preview">⚙ Settings</button>
-        <button type="button" class="pill-btn" id="quick-theme-btn" title="Toggle light/dark theme" aria-label="Toggle theme">
-          ${document.documentElement.getAttribute('data-theme') === 'dark' ? '☀️' : '🌙'}
+        <button type="button" class="pill-btn" id="settings-btn" title="Settings & Context Preview">
+          ${ICONS.settings}
+          <span>Settings</span>
         </button>
-        <button type="button" class="pill-btn" id="welcome-btn" title="How it works">?</button>
+        <button type="button" class="pill-btn icon-only" id="quick-theme-btn" title="Toggle light/dark theme" aria-label="Toggle theme">
+          ${isDark ? ICONS.sun : ICONS.moon}
+        </button>
+        <button type="button" class="pill-btn" id="welcome-btn" title="How it works" aria-label="Help">?</button>
         <div class="popover-wrap">
-          <button type="button" class="pill-btn" id="more-btn">•••</button>
+          <button type="button" class="pill-btn" id="more-btn" aria-label="More options">•••</button>
           ${state.moreMenuOpen ? `
             <div class="popover" id="more-menu">
-              <div class="popover-label">Theme</div>
+              <div class="popover-label">Appearance</div>
               ${(['system', 'light', 'dark'] as ThemeChoice[]).map((t) => `
                 <button type="button" class="popover-item" data-theme-choice="${t}">
-                  <span>${t === 'system' ? 'System' : t === 'light' ? 'Light mode' : 'Dark mode'}</span>
+                  <span>${t === 'system' ? 'System' : t === 'light' ? 'Light' : 'Dark'}</span>
                   <span>${theme === t ? '✓' : ''}</span>
                 </button>
               `).join('')}
               <div class="popover-sep"></div>
-              <a class="popover-item" href="/">Open My Work dashboard →</a>
+              <a class="popover-item" href="/">Open My Work →</a>
             </div>
           ` : ''}
         </div>
       </div>
     </header>
   `;
+}
+
+function formatKindLabel(kind: string): string {
+  return kind ? kind[0].toUpperCase() + kind.slice(1).replace('_', ' ') : 'Note';
 }
 
 function renderSummaryCard(e: TimelineEntry): string {
@@ -360,14 +372,13 @@ function renderSummaryCard(e: TimelineEntry): string {
   const totalSectionCount = sections.length + (e.nextSteps ? 1 : 0);
 
   return `
-    <article class="card mem-card">
+    <article class="inset-row mem-card">
       <div class="mem-top">
         <div class="mem-meta">
-          <span class="badge amber">SESSION SUMMARY</span>
-          <span class="badge purple">Antigravity</span>
+          <span class="badge amber">Session summary</span>
           <span>${escapeHtml(e.project)}</span>
         </div>
-        <span class="mono muted" style="font-size:11.5px;">${escapeHtml(formatTimestamp(e.createdAt, state.timeMode))}</span>
+        <span class="mono muted" style="font-size:0.7188rem;">${escapeHtml(formatTimestamp(e.createdAt, state.timeMode))}</span>
       </div>
       <div class="mem-title">${escapeHtml(e.title)}</div>
       ${preNextSections.filter((s) => allOpen || expanded.has(s.key)).map((s) => `
@@ -375,7 +386,7 @@ function renderSummaryCard(e: TimelineEntry): string {
       `).join('')}
       ${e.nextSteps ? `
         <div class="next-steps-box">
-          <div class="next-steps-label">↪ Next Steps</div>
+          <div class="next-steps-label">Next steps</div>
           <div>${escapeHtml(e.nextSteps)}</div>
         </div>
       ` : ''}
@@ -390,12 +401,12 @@ function renderSummaryCard(e: TimelineEntry): string {
             </button>
           `).join('')}
           <button type="button" class="pill-btn btn sm ${allOpen ? 'active' : ''}" data-sum-uid="${escapeHtml(e.uid)}" data-sum-sec="__all__">
-            ${allOpen ? 'Hide sections' : `Show all sections (${totalSectionCount})`}
+            ${allOpen ? 'Hide sections' : `All sections (${totalSectionCount})`}
           </button>
         </div>
       ` : ''}
       <div class="mem-foot">
-        ${e.sessionId ? `<a class="mono session-link" style="font-size:11.5px;" href="#/sessions/${encodeURIComponent(e.sessionId)}">Session ${escapeHtml(e.sessionId.replace(/^sess_/, '#').slice(0, 10))} →</a>` : `<span class="mono muted" style="font-size:11.5px;">Session</span>`}
+        ${e.sessionId ? `<a class="mono session-link" style="font-size:0.7188rem;" href="#/sessions/${encodeURIComponent(e.sessionId)}">Session ${escapeHtml(e.sessionId.replace(/^sess_/, '#').slice(0, 10))} →</a>` : `<span class="mono muted" style="font-size:0.7188rem;">Session</span>`}
         <button type="button" class="btn sm ghost" data-copy-uid="${escapeHtml(e.uid)}">Copy summary</button>
       </div>
     </article>
@@ -414,21 +425,20 @@ function renderObservationCard(e: TimelineEntry): string {
   const deleteTarget = e.rawId || String(e.numericId || '');
 
   return `
-    <article class="card mem-card">
+    <article class="inset-row mem-card">
       <div class="mem-top">
         <div class="mem-meta">
-          <span class="badge ${badgeToneForKind(e.filterKind)}">${escapeHtml(e.filterKind.toUpperCase())}</span>
-          <span class="badge purple">Antigravity</span>
+          <span class="badge ${badgeToneForKind(e.filterKind)}">${escapeHtml(formatKindLabel(e.filterKind))}</span>
           <span>${escapeHtml(e.project)}</span>
         </div>
-        <span class="mono muted" style="font-size:11.5px;">${escapeHtml(formatTimestamp(e.createdAt, state.timeMode))}</span>
+        <span class="mono muted" style="font-size:0.7188rem;">${escapeHtml(formatTimestamp(e.createdAt, state.timeMode))}</span>
       </div>
       <div class="mem-title">${escapeHtml(e.title)}</div>
-      ${displayBody && rawBody !== e.title ? `<div class="mem-body">${escapeHtml(displayBody)} ${isLong ? `<button type="button" class="btn sm ghost" style="padding:0 4px;color:var(--accent-primary);" data-expand-uid="${escapeHtml(e.uid)}">${expanded ? 'Show less' : 'Show more'}</button>` : ''}</div>` : ''}
+      ${displayBody && rawBody !== e.title ? `<div class="mem-body">${escapeHtml(displayBody)} ${isLong ? `<button type="button" class="btn sm ghost" style="padding:0 0.25rem;color:var(--accent-primary);" data-expand-uid="${escapeHtml(e.uid)}">${expanded ? 'Show less' : 'Show more'}</button>` : ''}</div>` : ''}
       ${files.length ? `<div class="file-chips">${files.map((f) => `<span class="file-chip">${escapeHtml(f)}</span>`).join('')}</div>` : ''}
       <div class="mem-foot">
-        <span class="mono muted" style="font-size:11.5px;">#${escapeHtml(e.numericId ?? '')}${e.concepts?.length ? ` · ${escapeHtml(e.concepts.join(', '))}` : ''}</span>
-        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+        <span class="mono muted" style="font-size:0.7188rem;">#${escapeHtml(e.numericId ?? '')}${e.concepts?.length ? ` · ${escapeHtml(e.concepts.join(', '))}` : ''}</span>
+        <div style="display:flex;gap:0.375rem;align-items:center;flex-wrap:wrap;">
           ${e.facts?.length ? `
             <div class="segmented">
               <button type="button" class="${mode === 'facts' ? 'active' : ''}" data-obs-mode="facts" data-obs-uid="${escapeHtml(e.uid)}">Facts ${e.facts.length}</button>
@@ -445,14 +455,13 @@ function renderObservationCard(e: TimelineEntry): string {
 
 function renderPromptCard(e: TimelineEntry): string {
   return `
-    <article class="card mem-card">
+    <article class="inset-row mem-card">
       <div class="mem-top">
         <div class="mem-meta">
-          <span class="badge purple">PROMPT</span>
-          <span class="badge">Antigravity</span>
+          <span class="badge purple">Prompt</span>
           <span>${escapeHtml(e.project)}</span>
         </div>
-        <span class="mono muted" style="font-size:11.5px;">${escapeHtml(formatTimestamp(e.createdAt, state.timeMode))} · #${escapeHtml(e.numericId ?? '')}</span>
+        <span class="mono muted" style="font-size:0.7188rem;">${escapeHtml(formatTimestamp(e.createdAt, state.timeMode))} · #${escapeHtml(e.numericId ?? '')}</span>
       </div>
       <div class="mem-body" style="color:var(--text-primary);">${escapeHtml(e.promptText || '(empty prompt)')}</div>
     </article>
@@ -484,21 +493,21 @@ function renderTimelineBody(): string {
   }).join('');
 
   const hybridSection = state.hybridResults !== null ? `
-    <div style="margin-bottom:22px;">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-        <div class="day-header" style="margin:0;">HYBRID SEARCH RESULTS (${escapeHtml(state.hybridMode.toUpperCase())}) · ${state.hybridResults.length}</div>
-        <button type="button" class="btn sm" id="clear-hybrid-btn">Clear hybrid results</button>
+    <div style="margin-bottom:1.25rem;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.5rem;">
+        <div class="day-header" style="margin:0;">Hybrid search (${escapeHtml(state.hybridMode)}) · ${state.hybridResults.length}</div>
+        <button type="button" class="btn sm" id="clear-hybrid-btn">Clear results</button>
       </div>
       ${state.hybridResults.length === 0 ? `<div class="empty-box">No deep hybrid matches found for "${escapeHtml(state.searchQuery)}".</div>` : `
-        <div class="timeline-list">
+        <div class="inset-group">
           ${state.hybridResults.map((h) => `
-            <article class="card mem-card">
+            <article class="inset-row mem-card">
               <div class="mem-top">
                 <div class="mem-meta">
-                  <span class="badge orange">${escapeHtml(h.type.toUpperCase())}</span>
+                  <span class="badge blue">${escapeHtml(formatKindLabel(h.type))}</span>
                   <span class="mono muted">score ${h.score.toFixed(2)}</span>
                 </div>
-                <span class="mono muted" style="font-size:11.5px;">${escapeHtml(formatShortDate(h.date))}</span>
+                <span class="mono muted" style="font-size:0.7188rem;">${escapeHtml(formatShortDate(h.date))}</span>
               </div>
               <div class="mem-title">${escapeHtml(h.title)}</div>
               <div class="mem-body">${escapeHtml(h.snippet)}</div>
@@ -516,7 +525,7 @@ function renderTimelineBody(): string {
         return `
         <section class="day-group" id="day-${key}">
           <h2 class="day-header">${escapeHtml(bucket.label)}</h2>
-          <div class="timeline-list">
+          <div class="inset-group">
             ${folded.map((e) => {
               if (e.entryKind === 'folded-prompt') {
                 const open = state.expandedFolds.has(e.uid);
@@ -550,16 +559,16 @@ function renderTimelineBody(): string {
     <div class="chip-row">${chipsHtml}</div>
     <form class="search-row" id="search-form">
       <div class="search-wrap">
-        <span class="search-icon">🔍</span>
-        <input id="search-input" class="input" type="search" value="${escapeHtml(state.searchQuery)}" placeholder="Find in loaded memories, or press Enter for hybrid FTS5 + semantic search" />
+        <span class="search-icon">${ICONS.search}</span>
+        <input id="search-input" class="input" type="search" aria-label="Search memories" value="${escapeHtml(state.searchQuery)}" placeholder="Filter loaded memories, or press Enter for hybrid search…" />
       </div>
       <button type="submit" class="btn">Hybrid Search</button>
       ${hiddenRawCount > 0 ? `<button type="button" class="pill-btn btn sm ${state.showRawSteps ? 'active' : ''}" id="toggle-raw-steps-btn" title="Show or hide legacy per-tool raw steps">${state.showRawSteps ? '✓ ' : ''}Raw steps <span class="chip-count">${hiddenRawCount}</span></button>` : ''}
-      <span class="mono muted" style="font-size:12px;margin-left:auto;">${entries.length} of ${state.counts.all || state.entries.length}</span>
+      <span class="mono muted" style="font-size:0.75rem;margin-left:auto;">${entries.length} of ${state.counts.all || state.entries.length}</span>
     </form>
     ${hybridSection}
     ${daysHtml}
-    ${state.timelineHasMore ? `<div style="text-align:center;margin-top:16px;"><button type="button" class="btn" id="load-more-btn">Load older memories</button></div>` : ''}
+    ${state.timelineHasMore ? `<div style="text-align:center;margin-top:1rem;"><button type="button" class="btn" id="load-more-btn">Load older memories</button></div>` : ''}
     ${railHtml}
   `;
 }
@@ -575,35 +584,35 @@ function renderSessionsBody(): string {
   return `
     <form class="search-row" id="session-search-form">
       <div class="search-wrap">
-        <span class="search-icon">🔍</span>
-        <input id="session-search-input" class="input" type="search" value="${escapeHtml(state.searchQuery)}" placeholder="Find a session by prompt, title, or summary" />
+        <span class="search-icon">${ICONS.search}</span>
+        <input id="session-search-input" class="input" type="search" aria-label="Find a session" value="${escapeHtml(state.searchQuery)}" placeholder="Find a session by prompt, title, or summary…" />
       </div>
       <button type="submit" class="btn">Filter</button>
-      <span class="mono muted" style="font-size:12px;margin-left:auto;">${state.sessions.length} sessions</span>
+      <span class="mono muted" style="font-size:0.75rem;margin-left:auto;">${state.sessions.length} sessions</span>
     </form>
     ${groups.size === 0 ? `<div class="empty-box">No sessions found.</div>` : Array.from(groups.entries()).map(([_, g]) => `
       <section class="day-group">
         <h2 class="day-header">${escapeHtml(g.label)}</h2>
-        <div class="timeline-list">
+        <div class="inset-group">
           ${g.items.map((s) => {
             const open = state.expandedSessions.has(s.id);
             return `
-              <article class="card mem-card">
+              <article class="inset-row mem-card">
                 <div class="mem-top">
                   <div class="mem-meta">
-                    <span class="badge ${s.status === 'active' ? 'blue' : 'green'}">${escapeHtml(s.status.toUpperCase())}</span>
+                    <span class="badge ${s.status === 'active' ? 'blue' : 'green'}">${escapeHtml(s.status[0].toUpperCase() + s.status.slice(1))}</span>
                     <span>${escapeHtml(s.project)}</span>
                     <span class="mono muted">${escapeHtml(s.short_id)}</span>
                     <span class="mono muted">· ${s.memory_count} memories</span>
                   </div>
-                  <span class="mono muted" style="font-size:11.5px;">${escapeHtml(formatTimestamp(s.created_at_epoch, state.timeMode))}</span>
+                  <span class="mono muted" style="font-size:0.7188rem;">${escapeHtml(formatTimestamp(s.created_at_epoch, state.timeMode))}</span>
                 </div>
                 <div class="mem-title">
                   <a class="session-link" href="#/sessions/${encodeURIComponent(s.id)}">${escapeHtml(s.title)}</a>
                 </div>
-                ${s.summary ? `<div class="mem-body">${escapeHtml(open || s.summary.length <= 220 ? s.summary : `${s.summary.slice(0, 220)}…`)}</div>` : `<div class="muted" style="font-size:12.5px;">No summary yet</div>`}
+                ${s.summary ? `<div class="mem-body">${escapeHtml(open || s.summary.length <= 220 ? s.summary : `${s.summary.slice(0, 220)}…`)}</div>` : `<div class="muted" style="font-size:0.7812rem;">No summary yet</div>`}
                 <div class="mem-foot">
-                  <div style="display:flex;gap:8px;align-items:center;">
+                  <div style="display:flex;gap:0.5rem;align-items:center;">
                     ${s.summary && s.summary.length > 220 ? `<button type="button" class="btn sm ghost" data-sess-expand="${escapeHtml(s.id)}">${open ? 'Show less' : 'Show full summary'}</button>` : ''}
                     <a class="btn sm" href="#/sessions/${encodeURIComponent(s.id)}">Open detail →</a>
                   </div>
@@ -623,13 +632,13 @@ function renderSettingsModal(): string {
   return `
     <div class="modal-backdrop" id="settings-backdrop">
       <div class="modal" role="dialog" aria-label="Settings">
-        <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--border-subtle);">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:0.875rem 1.125rem;border-bottom:1px solid var(--border-subtle);">
           <strong>Memory Settings & Live Context Preview</strong>
-          <button type="button" class="btn sm ghost" id="close-settings">✕</button>
+          <button type="button" class="btn sm ghost" id="close-settings" aria-label="Close settings">✕</button>
         </div>
         <div class="settings-grid">
           <div class="preview-pane">
-            <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.08em;opacity:0.7;margin-bottom:10px;">Live Context Injection Preview (/api/context/preview)</div>
+            <div style="font-size:0.6875rem;text-transform:uppercase;letter-spacing:0.08em;opacity:0.7;margin-bottom:0.625rem;">Live Context Injection Preview (/api/context/preview)</div>
             <pre style="margin:0;white-space:pre-wrap;word-break:break-word;">${escapeHtml(state.contextPreview)}</pre>
           </div>
           <div class="settings-pane">
@@ -643,24 +652,24 @@ function renderSettingsModal(): string {
             </div>
             <div class="toggle-line">
               <div>
-                <div style="font-weight:600;font-size:12.5px;">Auto-filter noise & fast-path tiny tools</div>
-                <div class="muted" style="font-size:11.5px;">Skip LLM calls for bookkeeping and &lt;600-char payloads</div>
+                <div style="font-weight:600;font-size:0.7812rem;">Auto-filter noise & fast-path tiny tools</div>
+                <div class="muted" style="font-size:0.7188rem;">Skip LLM calls for bookkeeping and &lt;600-char payloads</div>
               </div>
               <input type="checkbox" id="cfg-filter" ${state.settings.autoFilterNoise ? 'checked' : ''} />
             </div>
             <div class="toggle-line">
               <div>
-                <div style="font-weight:600;font-size:12.5px;">Inject approved My Rules into context</div>
-                <div class="muted" style="font-size:11.5px;">Include active rules alongside MY-RULES.md</div>
+                <div style="font-weight:600;font-size:0.7812rem;">Inject approved My Rules into context</div>
+                <div class="muted" style="font-size:0.7188rem;">Include active rules alongside MY-RULES.md</div>
               </div>
               <input type="checkbox" id="cfg-rules" ${state.settings.injectApprovedRules ? 'checked' : ''} />
             </div>
-            <div class="card" style="padding:12px;font-size:12px;">
+            <div class="card" style="padding:0.75rem;font-size:0.75rem;">
               <div><strong>Model:</strong> <span class="mono">${escapeHtml(state.settings.model || 'auto')}</span></div>
               <div><strong>Port:</strong> <span class="mono">${state.settings.port}</span> · <strong>Stop Debounce:</strong> <span class="mono">${Math.round(state.settings.stopDebounceMs / 1000)}s</span></div>
               ${state.stats ? `<div><strong>Token Economics:</strong> ${Number(state.stats.tokensSaved || 0).toLocaleString()} saved (${state.stats.averageCompressionPct || 0}% avg)</div>` : ''}
             </div>
-            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:auto;">
+            <div style="display:flex;justify-content:flex-end;gap:0.5rem;margin-top:auto;">
               <button type="button" class="btn" id="cancel-settings">Cancel</button>
               <button type="button" class="btn primary" id="save-settings">Save Settings</button>
             </div>
@@ -675,15 +684,15 @@ function renderWelcomeModal(): string {
   if (!state.welcomeOpen) return '';
   return `
     <div class="modal-backdrop" id="welcome-backdrop">
-      <div class="modal" style="max-width:560px;padding:22px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-          <strong style="font-size:16px;">Antigravity Memory — Classic Viewer</strong>
-          <button type="button" class="btn sm ghost" id="close-welcome">✕</button>
+      <div class="modal" style="max-width:35rem;padding:1.375rem;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.625rem;">
+          <strong style="font-size:1rem;">Antigravity Memory — Classic Viewer</strong>
+          <button type="button" class="btn sm ghost" id="close-welcome" aria-label="Close help">✕</button>
         </div>
         <p style="color:var(--text-secondary);margin-top:0;">
           Browse every captured observation, user prompt, and session summary across your projects with zero-subprocess FTS5 + Gemini semantic hybrid search.
         </p>
-        <ul style="color:var(--text-secondary);padding-left:18px;font-size:13px;">
+        <ul style="color:var(--text-secondary);padding-left:1.125rem;font-size:0.8125rem;">
           <li><strong>Timeline | Sessions:</strong> Switch between chronological events and per-session summaries.</li>
           <li><strong>Hybrid Search:</strong> Type to filter instantly, or press <strong>Enter</strong> to run FTS5 + embedding cosine search.</li>
           <li><strong>My Work:</strong> Use the top-left <strong>← My Work</strong> button to manage active Focus Areas, Work Requests, Build Story, and My Rules.</li>
@@ -695,8 +704,8 @@ function renderWelcomeModal(): string {
 
 function renderViewerSkeleton(): string {
   return `
-    <div aria-busy="true" style="display:flex;flex-direction:column;gap:12px;">
-      <div class="skeleton-line" style="width:260px;height:20px;"></div>
+    <div aria-busy="true" style="display:flex;flex-direction:column;gap:0.75rem;">
+      <div class="skeleton-line" style="width:16.25rem;height:1.25rem;"></div>
       <div class="skeleton-card"></div>
       <div class="skeleton-card"></div>
       <div class="skeleton-card"></div>
@@ -724,13 +733,9 @@ function render(): void {
     ${renderTopbar()}
     <main class="viewer-shell">
       ${state.mode !== 'session' ? `
-        <div class="viewer-hero">
-          <div>
-            <div class="eyebrow">Your Saved Context</div>
-            <h1>Memory timeline</h1>
-            <p>Browse observations, summaries, and prompts from your work.</p>
-          </div>
-          <div class="segmented" role="tablist">
+        <div class="viewer-header">
+          <h1>${state.mode === 'timeline' ? 'Memory timeline' : 'Sessions'}</h1>
+          <div class="segmented" role="tablist" aria-label="View mode">
             <button type="button" class="${state.mode === 'timeline' ? 'active' : ''}" data-mode="timeline">Timeline</button>
             <button type="button" class="${state.mode === 'sessions' ? 'active' : ''}" data-mode="sessions">Sessions</button>
           </div>
