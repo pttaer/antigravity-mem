@@ -590,9 +590,16 @@ async function runTests() {
   assert.strictEqual(smallRes.skipCapture, false);
   assert.strictEqual(smallRes.skipLlm, true, 'small payloads must skip LLM to prevent token inflation');
   assert.ok(/^Chrome DevTools:/i.test(smallRes.title), `expected clean MCP title, got ${smallRes.title}`);
-  const largeArgs = JSON.stringify({ TargetFile: `${indexProj}/src/big.ts`, Replacement: 'x'.repeat(700) });
+  const largeArgs = JSON.stringify({ TargetFile: `${indexProj}/src/big.ts`, Replacement: 'x'.repeat(1600) });
   const largeRes = classifyAndFastCompress('replace_file_content', largeArgs, '{"status":"completed"}', indexProj);
-  assert.strictEqual(largeRes.skipLlm, false, 'large payloads must still route to LLM compression');
+  assert.strictEqual(largeRes.skipLlm, false, 'large write/edit payloads must still route to LLM compression');
+  const largeReadRes = classifyAndFastCompress(
+    'read_file',
+    JSON.stringify({ Path: `${indexProj}/src/big.ts` }),
+    'x'.repeat(2200),
+    indexProj
+  );
+  assert.strictEqual(largeReadRes.skipLlm, true, 'read-only exploration tools without errors must fast-path locally');
   console.log('✓ classifyAndFastCompress filters noise and fast-paths small payloads');
 
   // Work View, Focus Areas, Build Story, Behavioral Rules, and MY-RULES sync

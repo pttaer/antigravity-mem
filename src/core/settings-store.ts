@@ -9,7 +9,7 @@ export interface PersistedSettings {
 }
 
 const DEFAULT_SETTINGS: PersistedSettings = {
-  recentLimit: 5,
+  recentLimit: 3,
   summaryBudgetChars: 20000,
   injectApprovedRules: true,
   autoFilterNoise: true,

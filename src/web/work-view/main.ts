@@ -1,4 +1,5 @@
 import {
+  ICONS,
   LOGO_SVG,
   basename,
   copyToClipboard,
@@ -25,7 +26,6 @@ type ViewName = 'my-work' | 'review-stack' | 'suggested' | 'focus-overview' | 'f
 type ReqFilter = 'all' | 'needs_you' | 'working' | 'shipped';
 type ReqLayout = 'cards' | 'list' | 'by-project';
 type RuleStrengthFilter = 'all' | 'strong' | 'steady' | 'light';
-type ArtworkMode = 'full' | 'compact' | 'off';
 
 interface WorkRequestItem {
   id: string;
@@ -84,29 +84,6 @@ interface BuildStoryEntry {
   entry_date: number;
 }
 
-function getSavedArtworkMode(): ArtworkMode {
-  try {
-    const v = localStorage.getItem('antigravity-mem:artwork');
-    if (v === 'full' || v === 'compact' || v === 'off') return v;
-  } catch { }
-  return 'compact';
-}
-
-function renderFocusArtwork(key: string, mode: ArtworkMode): string {
-  if (mode === 'off') return '';
-  const cls = mode === 'full' ? 'focus-thumb-full' : 'focus-thumb-compact';
-  const scenes: Record<string, string> = {
-    workspace: `<rect width="120" height="80" fill="#e8effa"/><rect x="14" y="42" width="92" height="30" rx="3" fill="#cddbf3"/><rect x="26" y="18" width="46" height="28" rx="3" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/><rect x="32" y="24" width="34" height="14" rx="1.5" fill="#38bdf8" opacity="0.28"/><rect x="78" y="26" width="18" height="20" rx="2" fill="#b7c8eb"/><circle cx="87" cy="20" r="6" fill="#a855f7" opacity="0.75"/>`,
-    momentum: `<rect width="120" height="80" fill="#e9f0fb"/><path d="M12 66 L36 46 L56 54 L84 26 L108 16 L108 72 L12 72 Z" fill="#cfe0f7"/><path d="M14 62 L36 44 L56 52 L84 24 L104 16" fill="none" stroke="#3b66e0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="84" cy="24" r="4.5" fill="#a855f7"/><rect x="22" y="18" width="28" height="16" rx="3" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>`,
-    storytelling: `<rect width="120" height="80" fill="#eaeffc"/><rect x="16" y="14" width="52" height="54" rx="4" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.8"/><rect x="24" y="24" width="34" height="4" rx="2" fill="#3b66e0" opacity="0.8"/><rect x="24" y="33" width="28" height="3.5" rx="1.5" fill="#94a3b8"/><rect x="24" y="41" width="32" height="3.5" rx="1.5" fill="#94a3b8"/><rect x="24" y="49" width="20" height="3.5" rx="1.5" fill="#94a3b8"/><rect x="74" y="24" width="30" height="42" rx="4" fill="#c7d6f2"/><circle cx="89" cy="38" r="7" fill="#38bdf8" opacity="0.45"/>`,
-    knowledge: `<rect width="120" height="80" fill="#e8effa"/><rect x="16" y="50" width="88" height="16" rx="2" fill="#c4d3ee"/><rect x="22" y="20" width="22" height="30" rx="2" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/><rect x="48" y="16" width="24" height="34" rx="2" fill="#dbe6f9" stroke="#94a3b8" stroke-width="1.5"/><rect x="76" y="24" width="22" height="26" rx="2" fill="#a855f7" opacity="0.28"/><circle cx="60" cy="30" r="5" fill="#38bdf8" opacity="0.85"/>`,
-    sync: `<rect width="120" height="80" fill="#eaf0fb"/><rect x="14" y="18" width="38" height="44" rx="5" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.8"/><rect x="68" y="18" width="38" height="44" rx="5" fill="#dbe6f9" stroke="#94a3b8" stroke-width="1.8"/><path d="M48 34 L72 34 M66 29 L72 34 L66 39" fill="none" stroke="#3b66e0" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M72 47 L48 47 M54 42 L48 47 L54 52" fill="none" stroke="#a855f7" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`,
-    wellbeing: `<rect width="120" height="80" fill="#e8effa"/><circle cx="60" cy="40" r="24" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.8"/><circle cx="60" cy="40" r="14" fill="#38bdf8" opacity="0.26"/><circle cx="60" cy="40" r="6" fill="#a855f7" opacity="0.85"/><rect x="16" y="58" width="20" height="8" rx="4" fill="#c4d3ee"/><rect x="84" y="16" width="20" height="8" rx="4" fill="#c4d3ee"/>`,
-  };
-  const svg = scenes[key] || scenes.workspace;
-  return `<div class="${cls}" aria-hidden="true"><svg viewBox="0 0 120 80" preserveAspectRatio="xMidYMid slice">${svg}</svg></div>`;
-}
-
 const state = {
   view: 'my-work' as ViewName,
   selectedFocusId: null as string | null,
@@ -119,10 +96,9 @@ const state = {
   project: 'all',
   projects: [] as string[],
   reqFilter: 'all' as ReqFilter,
-  reqLayout: 'cards' as ReqLayout,
+  reqLayout: 'list' as ReqLayout,
   reqSort: 'priority' as 'priority' | 'recent',
   focusSearch: '',
-  artworkMode: getSavedArtworkMode(),
   idleExpanded: false,
   shippedExpanded: false,
   ruleStrengthFilter: 'all' as RuleStrengthFilter,
@@ -267,13 +243,14 @@ function pageTitleForView(): string {
 function renderTopbar(): string {
   const theme = getThemeChoice();
   const stats = state.overview.stats;
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
   return `
     <header class="topbar ${state.scrolled ? 'scrolled' : ''}">
       <div class="topbar-left">
         <div class="brand">
           <span class="${state.isProcessing ? 'spin' : ''}" style="display:inline-flex;">${LOGO_SVG}</span>
           <span>antigravity-mem</span>
-          <span class="brand-sep">·</span>
+          <span class="brand-sep">/</span>
           <span class="brand-page">${escapeHtml(pageTitleForView())}</span>
         </div>
       </div>
@@ -293,16 +270,16 @@ function renderTopbar(): string {
           </button>
           ${state.livePopoverOpen ? `
             <div class="popover">
-              <div style="font-weight:600;margin-bottom:6px;">Connection & Live Agents</div>
-              <div style="font-size:12.5px;color:var(--text-secondary);">Local daemon: <strong>${state.sseConnected ? 'Connected' : 'Offline'}</strong></div>
-              <div style="font-size:12.5px;color:var(--text-secondary);">Machines: <strong>${state.liveStatus.machinesCount}</strong> · Connected: <strong>${state.liveStatus.connectedAgents}</strong> (${state.liveStatus.activeAgents} active)</div>
-              <div style="font-size:12.5px;color:var(--text-secondary);">Compression queue: <span class="mono">${state.queueDepth}</span></div>
+              <div style="font-weight:600;margin-bottom:0.375rem;padding:0 0.25rem;">Connection & Live Agents</div>
+              <div style="font-size:0.75rem;color:var(--text-secondary);padding:0 0.25rem;">Local daemon: <strong>${state.sseConnected ? 'Connected' : 'Offline'}</strong></div>
+              <div style="font-size:0.75rem;color:var(--text-secondary);padding:0 0.25rem;">Machines: <strong>${state.liveStatus.machinesCount}</strong> · Connected: <strong>${state.liveStatus.connectedAgents}</strong> (${state.liveStatus.activeAgents} active)</div>
+              <div style="font-size:0.75rem;color:var(--text-secondary);padding:0 0.25rem;">Compression queue: <span class="mono">${state.queueDepth}</span></div>
               ${state.liveStatus.agents.length > 0 ? `
                 <div class="popover-sep"></div>
-                <div style="display:flex;flex-direction:column;gap:5px;max-height:180px;overflow-y:auto;">
+                <div style="display:flex;flex-direction:column;gap:0.3125rem;max-height:11.25rem;overflow-y:auto;padding:0 0.25rem;">
                   ${state.liveStatus.agents.map((a) => `
-                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;">
-                      <span style="display:flex;align-items:center;gap:5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;font-size:0.75rem;">
+                      <span style="display:flex;align-items:center;gap:0.3125rem;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
                         <span class="dot ${a.status === 'working' ? 'blue' : 'green'}"></span>
                         <strong>${escapeHtml(a.project)}</strong>
                         <span class="muted">(${escapeHtml(a.machineId)})</span>
@@ -312,18 +289,19 @@ function renderTopbar(): string {
                   `).join('')}
                 </div>
               ` : ''}
-              <div style="font-size:12px;color:var(--text-muted);margin-top:6px;">Checked ${escapeHtml(formatClockTime(state.lastCheckedAt))}</div>
+              <div style="font-size:0.7188rem;color:var(--text-muted);margin-top:0.375rem;padding:0 0.25rem;">Checked ${escapeHtml(formatClockTime(state.lastCheckedAt))}</div>
             </div>
           ` : ''}
         </div>
         <div class="popover-wrap">
-          <button type="button" class="pill-btn" id="stats-btn">
-            🗄 ${stats ? `${stats.sessions} sessions` : 'Local DB'}
+          <button type="button" class="pill-btn" id="stats-btn" title="Local database stats">
+            ${ICONS.database}
+            <span>${stats ? `${stats.sessions}` : 'DB'}</span>
           </button>
           ${state.statsPopoverOpen && stats ? `
             <div class="popover">
-              <div style="font-weight:600;margin-bottom:8px;">Local Memory Database</div>
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px;">
+              <div style="font-weight:600;margin-bottom:0.375rem;padding:0 0.25rem;">Local Memory Database</div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.375rem;font-size:0.75rem;padding:0 0.25rem 0.25rem;">
                 <div>Sessions: <strong>${stats.sessions}</strong></div>
                 <div>Observations: <strong>${stats.observations}</strong></div>
                 <div>Notes: <strong>${stats.notes}</strong></div>
@@ -334,20 +312,20 @@ function renderTopbar(): string {
             </div>
           ` : ''}
         </div>
-        <a class="pill-btn" href="/viewer">Classic viewer</a>
-        <button type="button" class="pill-btn" id="quick-theme-btn" title="Toggle light/dark theme" aria-label="Toggle theme">
-          ${document.documentElement.getAttribute('data-theme') === 'dark' ? '☀️' : '🌙'}
+        <a class="pill-btn" href="/viewer">Timeline</a>
+        <button type="button" class="pill-btn icon-only" id="quick-theme-btn" title="Toggle light/dark theme" aria-label="Toggle theme">
+          ${isDark ? ICONS.sun : ICONS.moon}
         </button>
         <div class="popover-wrap">
-          <button type="button" class="pill-btn" id="more-btn">•••</button>
+          <button type="button" class="pill-btn" id="more-btn" aria-label="More options">•••</button>
           ${state.moreMenuOpen ? `
             <div class="popover">
-              <button type="button" class="popover-item" id="refresh-insights-btn">↻ Refresh insights now</button>
+              <button type="button" class="popover-item" id="refresh-insights-btn"><span>Refresh insights</span></button>
               <div class="popover-sep"></div>
-              <div class="popover-label">Theme</div>
+              <div class="popover-label">Appearance</div>
               ${(['system', 'light', 'dark'] as ThemeChoice[]).map((t) => `
                 <button type="button" class="popover-item" data-theme-choice="${t}">
-                  <span>${t === 'system' ? 'System' : t === 'light' ? 'Light mode' : 'Dark mode'}</span>
+                  <span>${t === 'system' ? 'System' : t === 'light' ? 'Light' : 'Dark'}</span>
                   <span>${theme === t ? '✓' : ''}</span>
                 </button>
               `).join('')}
@@ -369,21 +347,21 @@ function renderSidebar(): string {
   const navBtn = (view: ViewName, label: string, count?: string) => `
     <button type="button" class="nav-btn ${state.view === view ? 'active' : ''}" data-nav-view="${view}">
       <span>${escapeHtml(label)}</span>
-      ${count ? `<span class="mono muted" style="font-size:11px;">${escapeHtml(count)}</span>` : ''}
+      ${count ? `<span class="mono muted" style="font-size:0.6875rem;">${escapeHtml(count)}</span>` : ''}
     </button>
   `;
   return `
     <aside class="wv-sidebar" aria-label="Pages">
       <div>
-        <div class="nav-group-label">My Focus</div>
-        ${navBtn('other', 'Other', o.otherRequestsCount ? String(o.otherRequestsCount) : undefined)}
-        ${navBtn('suggested', `${o.suggestedFocusCount} suggested`)}
-        ${navBtn('focus-overview', 'Focus overview')}
-      </div>
-      <div>
-        <div class="nav-group-label">Monitor</div>
+        <div class="nav-group-label">Work</div>
         ${navBtn('my-work', 'My Work', o.movingNow.length ? String(o.movingNow.length) : undefined)}
         ${navBtn('review-stack', 'Review Stack', state.reviewStack.snapshot?.pendingCardIds.length ? String(state.reviewStack.snapshot.pendingCardIds.length) : undefined)}
+      </div>
+      <div>
+        <div class="nav-group-label">Focus</div>
+        ${navBtn('focus-overview', 'Focus areas')}
+        ${navBtn('suggested', 'Suggested', o.suggestedFocusCount ? String(o.suggestedFocusCount) : undefined)}
+        ${navBtn('other', 'Unassigned', o.otherRequestsCount ? String(o.otherRequestsCount) : undefined)}
       </div>
       <div>
         <div class="nav-group-label">Steer</div>
@@ -394,43 +372,62 @@ function renderSidebar(): string {
   `;
 }
 
-function renderRequestCard(r: WorkRequestItem, compact = false): string {
-  const statusBadge = r.status === 'working'
-    ? `<span class="badge blue">Working</span>`
-    : r.status === 'needs_you'
-      ? `<span class="badge red">Needs you</span>`
-      : r.status === 'shipped'
-        ? `<span class="badge green">Shipped</span>`
-        : `<span class="badge">Idle</span>`;
+function renderStatusPill(status: WorkRequestItem['status']): string {
+  if (status === 'working') return `<span class="badge blue"><span class="dot blue"></span>Working</span>`;
+  if (status === 'needs_you') return `<span class="badge red"><span class="dot red"></span>Needs you</span>`;
+  if (status === 'shipped') return `<span class="badge green">Shipped</span>`;
+  return `<span class="badge">Idle</span>`;
+}
+
+function renderRequestRow(r: WorkRequestItem): string {
   return `
-    <article class="card interactive" data-open-req="${escapeHtml(r.id)}">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
-        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-          <span class="badge purple">${escapeHtml(basename(r.project_path))}</span>
-          ${r.focus_area_title ? `<span class="badge">${escapeHtml(r.focus_area_title)}</span>` : ''}
-          ${state.showSpecIds ? `<span class="mono muted" style="font-size:11px;">${escapeHtml(r.id)}</span>` : ''}
-        </div>
-        ${statusBadge}
-      </div>
-      <div style="font-size:15px;font-weight:600;line-height:1.35;">${escapeHtml(r.title)}</div>
-      ${!compact && r.summary ? `<div style="font-size:12.5px;color:var(--text-secondary);margin-top:5px;">${escapeHtml(r.summary.length > 180 ? r.summary.slice(0, 180) + '…' : r.summary)}</div>` : ''}
-      ${!compact && r.agent_move ? `
-        <div class="agent-move-box">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:2px;">
-            <span class="agent-move-label" style="margin:0;">Next step</span>
-            <span class="badge ${r.status === 'needs_you' ? 'red' : 'blue'}" style="font-size:10px;padding:1px 6px;">${escapeHtml(r.stage)}</span>
+    <div class="inset-row interactive" data-open-req="${escapeHtml(r.id)}" role="button" tabindex="0">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">
+        <div style="min-width:0;flex:1;">
+          <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+            <span style="font-weight:600;font-size:0.8438rem;">${escapeHtml(r.title)}</span>
+            ${renderStatusPill(r.status)}
+            ${r.focus_area_title ? `<span class="muted" style="font-size:0.75rem;">· ${escapeHtml(r.focus_area_title)}</span>` : ''}
+            ${state.showSpecIds ? `<span class="mono muted" style="font-size:0.6875rem;">${escapeHtml(r.id)}</span>` : ''}
           </div>
-          <div>${escapeHtml(r.agent_move)}</div>
+          ${r.agent_move ? `<div class="muted" style="font-size:0.7812rem;margin-top:0.1875rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Next: ${escapeHtml(r.agent_move)}</div>` : (r.summary ? `<div class="muted" style="font-size:0.7812rem;margin-top:0.1875rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(r.summary)}</div>` : '')}
         </div>
-      ` : ''}
-      <div class="progress-track"><div class="progress-fill ${r.status === 'shipped' ? 'shipped' : ''}" style="width:${r.progress_pct}%"></div></div>
-      <div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--text-muted);gap:8px;flex-wrap:wrap;">
-        <span><strong style="color:var(--text-primary);">${r.progress_pct}%</strong> · ${escapeHtml(r.stage)}</span>
-        <div style="display:flex;align-items:center;gap:6px;">
+        <div style="display:flex;align-items:center;gap:0.5rem;flex-shrink:0;">
+          <span class="mono muted" style="font-size:0.7188rem;">${escapeHtml(basename(r.project_path))} · ${r.progress_pct}% · ${escapeHtml(formatRelativeAge(r.started_at))}</span>
           ${r.status === 'working' ? `<button type="button" class="btn sm" data-req-transition="needs_you" data-req-id="${escapeHtml(r.id)}">Handoff</button>` : ''}
           ${(r.status === 'needs_you' || r.status === 'idle') ? `<button type="button" class="btn sm" data-req-transition="working" data-req-id="${escapeHtml(r.id)}">Resume</button>` : ''}
           ${r.status !== 'shipped' ? `<button type="button" class="btn sm" data-req-transition="shipped" data-req-id="${escapeHtml(r.id)}">Ship</button>` : ''}
-          <span>${escapeHtml(formatRelativeAge(r.started_at))}</span>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderRequestCard(r: WorkRequestItem, compact = false): string {
+  return `
+    <article class="card interactive" data-open-req="${escapeHtml(r.id)}">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.3125rem;">
+        <div style="display:flex;align-items:center;gap:0.375rem;flex-wrap:wrap;font-size:0.75rem;color:var(--text-muted);">
+          <span class="mono">${escapeHtml(basename(r.project_path))}</span>
+          ${r.focus_area_title ? `<span>· ${escapeHtml(r.focus_area_title)}</span>` : ''}
+          ${state.showSpecIds ? `<span class="mono" style="font-size:0.6875rem;">· ${escapeHtml(r.id)}</span>` : ''}
+        </div>
+        ${renderStatusPill(r.status)}
+      </div>
+      <div style="font-size:0.875rem;font-weight:600;line-height:1.35;">${escapeHtml(r.title)}</div>
+      ${!compact && r.summary ? `<div style="font-size:0.7812rem;color:var(--text-secondary);margin-top:0.25rem;">${escapeHtml(r.summary.length > 160 ? r.summary.slice(0, 160) + '…' : r.summary)}</div>` : ''}
+      ${!compact && r.agent_move ? `
+        <div class="agent-move-line">
+          <span class="agent-move-label">Next:</span> ${escapeHtml(r.agent_move)}
+        </div>
+      ` : ''}
+      <div class="progress-track"><div class="progress-fill ${r.status === 'shipped' ? 'shipped' : ''}" style="width:${r.progress_pct}%"></div></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;font-size:0.7188rem;color:var(--text-muted);gap:0.5rem;flex-wrap:wrap;">
+        <span><strong style="color:var(--text-primary);">${r.progress_pct}%</strong> · ${escapeHtml(r.stage)} · ${escapeHtml(formatRelativeAge(r.started_at))}</span>
+        <div style="display:flex;align-items:center;gap:0.3125rem;">
+          ${r.status === 'working' ? `<button type="button" class="btn sm" data-req-transition="needs_you" data-req-id="${escapeHtml(r.id)}">Handoff</button>` : ''}
+          ${(r.status === 'needs_you' || r.status === 'idle') ? `<button type="button" class="btn sm" data-req-transition="working" data-req-id="${escapeHtml(r.id)}">Resume</button>` : ''}
+          ${r.status !== 'shipped' ? `<button type="button" class="btn sm" data-req-transition="shipped" data-req-id="${escapeHtml(r.id)}">Ship</button>` : ''}
         </div>
       </div>
     </article>
@@ -448,36 +445,34 @@ function renderFocusAreasBlock(onlySuggested = false): string {
 
   if (onlySuggested) {
     return `
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.875rem;">
         <div>
-          <h1 style="margin:0;font-size:24px;">Suggested focus areas <span class="badge orange" style="vertical-align:middle;">Your move</span></h1>
-          <p class="muted" style="margin:4px 0 0;">Automatically grouped from your session prompts. Keep the ones you want to track.</p>
+          <h1 style="margin:0;font-size:1.25rem;">Suggested focus areas</h1>
+          <p class="muted" style="margin:0.1875rem 0 0;font-size:0.7812rem;">Grouped from your session prompts. Keep the ones you want to track.</p>
         </div>
-        <span class="mono muted">${list.length} suggested</span>
+        <span class="mono muted" style="font-size:0.75rem;">${list.length} suggested</span>
       </div>
-      ${list.length === 0 ? `<div class="empty-box">No pending focus area suggestions. Click "Refresh insights" in the ••• menu after running sessions.</div>` : `
-        <div class="grid-2">
+      ${list.length === 0 ? `<div class="empty-box">No pending focus area suggestions. Use Refresh insights in the ••• menu after running sessions.</div>` : `
+        <div class="inset-group">
           ${list.map((f) => `
-            <article class="card">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
-                <span class="badge orange">Suggested</span>
-                <span class="mono muted" style="font-size:11.5px;">${f.requestCount} requests · asked ${f.ask_count}×</span>
-              </div>
-              <div style="font-size:16px;font-weight:600;">${escapeHtml(f.title)}</div>
-              <div style="font-size:13px;color:var(--text-secondary);margin-top:5px;">${escapeHtml(f.description)}</div>
-              ${f.quotes.length ? `
-                <div class="agent-move-box" style="margin-top:10px;">
-                  <div class="agent-move-label">Why it’s suggested</div>
-                  <div>“${escapeHtml(f.quotes[0])}”</div>
+            <div class="inset-row">
+              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">
+                <div style="min-width:0;flex:1;">
+                  <div style="font-size:0.875rem;font-weight:600;">${escapeHtml(f.title)}</div>
+                  <div style="font-size:0.7812rem;color:var(--text-secondary);margin-top:2px;">${escapeHtml(f.description)}</div>
+                  ${f.quotes.length ? `<div class="muted" style="font-size:0.75rem;margin-top:0.375rem;">“${escapeHtml(f.quotes[0])}”</div>` : ''}
                 </div>
-              ` : ''}
-              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
-                <button type="button" class="btn sm primary" data-fa-action="keep" data-fa-id="${escapeHtml(f.id)}">✓ Keep</button>
-                <button type="button" class="btn sm" data-fa-action="rename" data-fa-id="${escapeHtml(f.id)}">Rename</button>
-                ${state.overview.focusAreas.length > 1 ? `<button type="button" class="btn sm" data-fa-action="merge" data-fa-id="${escapeHtml(f.id)}">Merge</button>` : ''}
-                <button type="button" class="btn sm ghost" data-fa-action="dismiss" data-fa-id="${escapeHtml(f.id)}">Dismiss</button>
+                <div style="display:flex;flex-direction:column;align-items:flex-end;gap:0.375rem;flex-shrink:0;">
+                  <span class="mono muted" style="font-size:0.7188rem;">${f.requestCount} requests · asked ${f.ask_count}×</span>
+                  <div style="display:flex;gap:0.375rem;flex-wrap:wrap;">
+                    <button type="button" class="btn sm primary" data-fa-action="keep" data-fa-id="${escapeHtml(f.id)}">Keep</button>
+                    <button type="button" class="btn sm" data-fa-action="rename" data-fa-id="${escapeHtml(f.id)}">Rename</button>
+                    ${state.overview.focusAreas.length > 1 ? `<button type="button" class="btn sm" data-fa-action="merge" data-fa-id="${escapeHtml(f.id)}">Merge</button>` : ''}
+                    <button type="button" class="btn sm ghost" data-fa-action="dismiss" data-fa-id="${escapeHtml(f.id)}">Dismiss</button>
+                  </div>
+                </div>
               </div>
-            </article>
+            </div>
           `).join('')}
         </div>
       `}
@@ -485,55 +480,30 @@ function renderFocusAreasBlock(onlySuggested = false): string {
   }
 
   return `
-    <section style="margin-top:24px;">
-      <div>
-        <div class="sec-head">The Bigger Picture</div>
-        <h2 style="margin:0;font-size:21px;">Your focus areas</h2>
-        <div class="muted" style="font-size:13px;margin-top:2px;">What you’re working toward, across your agents and conversations.</div>
-      </div>
+    <section style="margin-top:1.25rem;">
       <div class="focus-toolbar">
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-          <span class="muted" style="font-size:12.5px;">Artwork</span>
-          <div class="segmented" role="group" aria-label="Artwork mode">
-            ${(['full', 'compact', 'off'] as ArtworkMode[]).map((m) => {
-              const label = m === 'full' ? 'Full' : m === 'compact' ? 'Compact' : 'Off';
-              const active = state.artworkMode === m;
-              return `<button type="button" class="${active ? 'active' : ''}" data-art-mode="${m}">${active ? '✓ ' : ''}${label}</button>`;
-            }).join('')}
-          </div>
-        </div>
-        <div>
-          <label for="focus-search" class="muted" style="display:block;font-size:12px;margin-bottom:5px;">Find a focus area</label>
-          <div class="focus-search-wrap">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-            <input id="focus-search" class="input" type="search" value="${escapeHtml(state.focusSearch)}" placeholder="Search focus areas…" />
-          </div>
+        <h2 class="sec-head" style="margin:0;">Focus areas · ${list.length}</h2>
+        <div class="focus-search-wrap">
+          ${ICONS.search}
+          <input id="focus-search" class="input" type="search" aria-label="Search focus areas" value="${escapeHtml(state.focusSearch)}" placeholder="Filter focus areas…" />
         </div>
       </div>
       ${list.length === 0 ? `<div class="empty-box">No focus areas yet. Run sessions or refresh insights to cluster goals.</div>` : `
-        <div class="grid-2">
+        <div class="inset-group">
           ${list.map((f) => {
             const reqLabel = `${f.requestCount} ${f.requestCount === 1 ? 'request' : 'requests'}`;
-            const artHtml = renderFocusArtwork(f.artwork_key, state.artworkMode);
-            const isFull = state.artworkMode === 'full';
             return `
-            <article class="card interactive focus-card ${isFull ? 'full-art' : ''}" data-open-focus="${escapeHtml(f.id)}">
-              ${isFull ? artHtml : ''}
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-width:0;">
-                <div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1;">
-                  ${!isFull ? artHtml : ''}
-                  <div style="min-width:0;flex:1;">
-                    <div class="focus-title">${escapeHtml(f.title)}</div>
-                    <div class="focus-desc">${escapeHtml(f.description)}</div>
-                  </div>
-                </div>
-                <div style="display:flex;align-items:center;gap:7px;flex-shrink:0;">
-                  ${f.workingCount ? `<span class="badge blue">${f.workingCount} working</span>` : ''}
-                  <span class="badge">${reqLabel}</span>
-                  <span class="muted" style="font-size:16px;line-height:1;">›</span>
-                </div>
+            <button type="button" class="inset-row interactive focus-row" data-open-focus="${escapeHtml(f.id)}">
+              <div style="min-width:0;flex:1;">
+                <div class="focus-title">${escapeHtml(f.title)}</div>
+                <div class="focus-desc">${escapeHtml(f.description)}</div>
               </div>
-            </article>`;
+              <div style="display:flex;align-items:center;gap:0.5rem;flex-shrink:0;">
+                ${f.workingCount ? `<span class="badge blue">${f.workingCount} working</span>` : ''}
+                <span class="mono muted" style="font-size:0.75rem;">${reqLabel}</span>
+                <span class="muted" style="font-size:0.9375rem;line-height:1;">›</span>
+              </div>
+            </button>`;
           }).join('')}
         </div>
       `}
@@ -553,23 +523,33 @@ function renderMyWorkView(): string {
   const working = filtered.filter((r) => r.status === 'working');
   const idle = filtered.filter((r) => r.status === 'idle');
   const shipped = filtered.filter((r) => r.status === 'shipped');
+  const vel = o.buildStoryOverview?.velocity;
+  const storyEntries = (o.buildStoryOverview?.entries || o.buildStory).slice(0, 4);
+
+  const renderRequestBucket = (items: WorkRequestItem[]) => {
+    if (items.length === 0) return '';
+    if (state.reqLayout === 'list') {
+      return `<div class="inset-group">${items.map((r) => renderRequestRow(r)).join('')}</div>`;
+    }
+    return `<div class="grid-2">${items.map((r) => renderRequestCard(r, false)).join('')}</div>`;
+  };
 
   return `
-    <section style="margin-bottom:20px;">
-      <h2 class="sec-head"><span class="dot red"></span> Needs You · ${o.needsYou.length}</h2>
-      ${o.needsYou.length === 0 ? `<div class="muted" style="font-size:13.5px;">Nothing needs you right now.</div>` : `
-        <div class="grid-2">${o.needsYou.map((r) => renderRequestCard(r)).join('')}</div>
-      `}
-    </section>
+    ${o.needsYou.length > 0 ? `
+      <section style="margin-bottom:1.25rem;">
+        <h2 class="sec-head"><span class="dot red"></span> Needs you · ${o.needsYou.length}</h2>
+        <div class="inset-group">${o.needsYou.map((r) => renderRequestRow(r)).join('')}</div>
+      </section>
+    ` : ''}
 
-    <section style="margin-bottom:22px;">
-      <h2 class="sec-head"><span class="dot blue"></span> Moving Now · ${o.movingNow.length}</h2>
-      ${o.movingNow.length === 0 ? `<div class="muted" style="font-size:13.5px;">No active sessions running at this moment.</div>` : `
-        <div class="card" style="padding:4px 0;display:flex;flex-direction:column;">
-          ${o.movingNow.map((r, i) => `
-            <button type="button" data-open-req="${escapeHtml(r.id)}" style="display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:10px 16px;background:transparent;border:none;${i > 0 ? 'border-top:1px solid var(--border-subtle);' : ''}cursor:pointer;text-align:left;">
-              <span style="font-weight:500;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(r.title)}</span>
-              <span class="mono muted" style="font-size:12px;flex-shrink:0;">${r.progress_pct}% · <span class="dot blue"></span> ${escapeHtml(formatRelativeAge(r.started_at))} ›</span>
+    <section style="margin-bottom:1.25rem;">
+      <h2 class="sec-head"><span class="dot blue"></span> Moving now · ${o.movingNow.length}</h2>
+      ${o.movingNow.length === 0 ? `<div class="muted" style="font-size:0.8125rem;">No active sessions running right now.</div>` : `
+        <div class="inset-group">
+          ${o.movingNow.map((r) => `
+            <button type="button" class="inset-row interactive" data-open-req="${escapeHtml(r.id)}" style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;">
+              <span style="font-weight:500;font-size:0.8438rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(r.title)}</span>
+              <span class="mono muted" style="font-size:0.75rem;flex-shrink:0;">${r.progress_pct}% · ${escapeHtml(formatRelativeAge(r.started_at))} ›</span>
             </button>
           `).join('')}
         </div>
@@ -578,22 +558,22 @@ function renderMyWorkView(): string {
 
     ${renderFocusAreasBlock(false)}
 
-    <section style="margin-top:26px;">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
-        <h2 class="sec-head" style="margin:0;">All Requests</h2>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <div class="segmented">
-            ${(['cards', 'list', 'by-project'] as ReqLayout[]).map((l) => `
-              <button type="button" class="${state.reqLayout === l ? 'active' : ''}" data-req-layout="${l}">${l === 'cards' ? 'Cards' : l === 'list' ? 'List' : 'By project'}</button>
+    <section style="margin-top:1.375rem;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:0.625rem;flex-wrap:wrap;margin-bottom:0.625rem;">
+        <h2 class="sec-head" style="margin:0;">All requests · ${filtered.length}</h2>
+        <div style="display:flex;align-items:center;gap:0.375rem;flex-wrap:wrap;">
+          <div class="segmented" role="group" aria-label="Layout">
+            ${(['list', 'cards', 'by-project'] as ReqLayout[]).map((l) => `
+              <button type="button" class="${state.reqLayout === l ? 'active' : ''}" data-req-layout="${l}">${l === 'list' ? 'List' : l === 'cards' ? 'Cards' : 'Project'}</button>
             `).join('')}
           </div>
-          <div class="segmented">
+          <div class="segmented" role="group" aria-label="Filter status">
             <button type="button" class="${state.reqFilter === 'all' ? 'active' : ''}" data-req-filter="all">All ${o.allRequests.length}</button>
             <button type="button" class="${state.reqFilter === 'needs_you' ? 'active' : ''}" data-req-filter="needs_you">Needs you ${o.needsYou.length}</button>
             <button type="button" class="${state.reqFilter === 'working' ? 'active' : ''}" data-req-filter="working">Working ${o.movingNow.length}</button>
             <button type="button" class="${state.reqFilter === 'shipped' ? 'active' : ''}" data-req-filter="shipped">Shipped ${o.allRequests.filter((r) => r.status === 'shipped').length}</button>
           </div>
-          <button type="button" class="btn sm" id="manual-refresh-btn">↻ Refresh now</button>
+          <button type="button" class="btn sm" id="manual-refresh-btn" title="Refresh insights">${ICONS.refresh}</button>
         </div>
       </div>
 
@@ -606,63 +586,47 @@ function renderMyWorkView(): string {
           byProj.set(key, list);
         }
         return Array.from(byProj.entries()).map(([proj, items]) => `
-          <div style="margin-bottom:14px;">
+          <div style="margin-bottom:0.75rem;">
             <div class="sec-head">${escapeHtml(proj)} · ${items.length}</div>
-            <div class="grid-2">${items.map((r) => renderRequestCard(r, false)).join('')}</div>
+            <div class="inset-group">${items.map((r) => renderRequestRow(r)).join('')}</div>
           </div>
         `).join('') || `<div class="empty-box">No requests match this filter.</div>`;
       })() : `
-        ${working.length ? `
-          <div class="${state.reqLayout === 'cards' ? 'grid-2' : 'timeline-list'}" style="display:grid;gap:10px;${state.reqLayout === 'cards' ? 'grid-template-columns:repeat(2,minmax(0,1fr));' : 'grid-template-columns:1fr;'}">
-            ${working.map((r) => renderRequestCard(r, state.reqLayout === 'list')).join('')}
-          </div>
-        ` : ''}
+        ${renderRequestBucket(working)}
 
         <button type="button" class="bucket-toggle" id="toggle-idle">
-          <span>${state.idleExpanded ? '▾' : '▸'} <span class="dot" style="margin:0 4px;"></span> Idle</span>
+          <span>${state.idleExpanded ? '▾' : '▸'} Idle</span>
           <span class="mono muted">${idle.length}</span>
         </button>
-        ${state.idleExpanded && idle.length ? `
-          <div style="display:grid;gap:10px;margin-top:8px;grid-template-columns:${state.reqLayout === 'cards' ? 'repeat(2,minmax(0,1fr))' : '1fr'};">
-            ${idle.map((r) => renderRequestCard(r, state.reqLayout === 'list')).join('')}
-          </div>
-        ` : ''}
+        ${state.idleExpanded && idle.length ? `<div style="margin-top:0.5rem;">${renderRequestBucket(idle)}</div>` : ''}
 
         <button type="button" class="bucket-toggle" id="toggle-shipped">
-          <span>${state.shippedExpanded ? '▾' : '▸'} <span class="dot green" style="margin:0 4px;"></span> Shipped</span>
+          <span>${state.shippedExpanded ? '▾' : '▸'} Shipped</span>
           <span class="mono muted">${shipped.length}</span>
         </button>
-        ${state.shippedExpanded && shipped.length ? `
-          <div style="display:grid;gap:10px;margin-top:8px;grid-template-columns:${state.reqLayout === 'cards' ? 'repeat(2,minmax(0,1fr))' : '1fr'};">
-            ${shipped.map((r) => renderRequestCard(r, state.reqLayout === 'list')).join('')}
-          </div>
-        ` : ''}
+        ${state.shippedExpanded && shipped.length ? `<div style="margin-top:0.5rem;">${renderRequestBucket(shipped)}</div>` : ''}
       `}
     </section>
 
-    <section class="card" style="margin-top:24px;">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;">
-        <div class="sec-head" style="margin:0;">Build Story</div>
-        <button type="button" class="btn sm" id="open-story-btn">Read the build story →</button>
-      </div>
-      ${(() => {
-        const vel = o.buildStoryOverview?.velocity;
-        return `
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:12px;">
-            <div class="card" style="padding:12px;"><div style="font-size:22px;font-weight:700;">${o.needsYou.length}</div><div class="muted" style="font-size:12px;"><span class="dot red"></span> waiting on you</div></div>
-            <div class="card" style="padding:12px;"><div style="font-size:22px;font-weight:700;">${vel ? vel.sessionsThisWeek : o.allRequests.filter((r) => r.status !== 'shipped').length}</div><div class="muted" style="font-size:12px;"><span class="dot blue"></span> ${vel ? `sessions / wk (${vel.weeklyTrendPct >= 0 ? '+' : ''}${vel.weeklyTrendPct}%)` : 'still open'}</div></div>
-            ${vel ? `<div class="card" style="padding:12px;"><div style="font-size:22px;font-weight:700;">${vel.shippedThisWeek}</div><div class="muted" style="font-size:12px;"><span class="dot green"></span> shipped / wk</div></div>` : ''}
-            ${vel ? `<div class="card" style="padding:12px;"><div style="font-size:22px;font-weight:700;">${vel.filesTouchedThisWeek}</div><div class="muted" style="font-size:12px;">files touched / wk</div></div>` : ''}
-          </div>
-        `;
-      })()}
-      ${(o.buildStoryOverview?.entries || o.buildStory).slice(0, 4).map((b) => `
-        <div style="display:flex;align-items:center;gap:10px;padding:4px 0;font-size:12.5px;flex-wrap:wrap;">
-          <span class="mono muted" style="min-width:92px;">${escapeHtml(formatShortDate(b.entry_date))}</span>
-          <span style="font-weight:500;">${escapeHtml(b.title)}</span>
-          ${b.milestone ? `<span class="badge green">${escapeHtml(b.milestone)}</span>` : ''}
+    <section style="margin-top:1.375rem;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:0.625rem;margin-bottom:0.5rem;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:0.625rem;flex-wrap:wrap;">
+          <h2 class="sec-head" style="margin:0;">Build story</h2>
+          ${vel ? `<span class="mono muted" style="font-size:0.75rem;">${vel.sessionsThisWeek} sessions · ${vel.shippedThisWeek} shipped · ${vel.filesTouchedThisWeek} files / wk</span>` : ''}
         </div>
-      `).join('') || `<div class="muted" style="font-size:12.5px;">No build story entries yet.</div>`}
+        <button type="button" class="btn sm ghost" id="open-story-btn">Open story →</button>
+      </div>
+      ${storyEntries.length ? `
+        <div class="inset-group">
+          ${storyEntries.map((b) => `
+            <div class="inset-row" style="display:flex;align-items:center;gap:0.625rem;font-size:0.7812rem;flex-wrap:wrap;padding:0.5625rem 0.875rem;">
+              <span class="mono muted" style="min-width:4.25rem;">${escapeHtml(formatShortDate(b.entry_date))}</span>
+              <span style="font-weight:500;flex:1;min-width:10rem;">${escapeHtml(b.title)}</span>
+              ${b.milestone ? `<span class="badge green">${escapeHtml(b.milestone)}</span>` : ''}
+            </div>
+          `).join('')}
+        </div>
+      ` : `<div class="muted" style="font-size:0.7812rem;">No build story entries yet.</div>`}
     </section>
   `;
 }
@@ -672,26 +636,26 @@ function renderFocusDetailView(): string {
   if (!focus) return `<div class="empty-box">Focus area not found. <button type="button" class="btn sm" data-nav-view="my-work">Back to My Work</button></div>`;
   const linked = state.overview.allRequests.filter((r) => r.focus_area_id === focus.id);
   return `
-    <div style="margin-bottom:14px;">
+    <div style="margin-bottom:0.875rem;">
       <button type="button" class="btn sm ghost" data-nav-view="focus-overview">← Focus overview</button>
     </div>
-    <article class="card" style="margin-bottom:18px;">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-        <span class="badge ${focus.status === 'kept' ? 'green' : 'orange'}">${escapeHtml(focus.status.toUpperCase())}</span>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+    <article class="card" style="margin-bottom:1.125rem;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:0.625rem;flex-wrap:wrap;">
+        <span class="badge ${focus.status === 'kept' ? 'green' : 'orange'}">${escapeHtml(focus.status[0].toUpperCase() + focus.status.slice(1))}</span>
+        <div style="display:flex;gap:0.375rem;flex-wrap:wrap;">
           ${focus.status === 'suggested' ? `<button type="button" class="btn sm primary" data-fa-action="keep" data-fa-id="${escapeHtml(focus.id)}">Keep</button>` : ''}
           <button type="button" class="btn sm" data-fa-action="rename" data-fa-id="${escapeHtml(focus.id)}">Rename</button>
           <button type="button" class="btn sm" data-fa-action="done" data-fa-id="${escapeHtml(focus.id)}">Mark Done</button>
           <button type="button" class="btn sm ghost" data-fa-action="dismiss" data-fa-id="${escapeHtml(focus.id)}">Dismiss</button>
         </div>
       </div>
-      <h1 style="margin:8px 0 4px;font-size:22px;">${escapeHtml(focus.title)}</h1>
-      <p style="margin:0;color:var(--text-secondary);">${escapeHtml(focus.description)}</p>
-      <div class="muted mono" style="font-size:12px;margin-top:10px;">${linked.length} requests · ${focus.shippedCount} shipped · asked ${focus.ask_count}×</div>
+      <h1 style="margin:0.5rem 0 0.25rem;font-size:1.25rem;">${escapeHtml(focus.title)}</h1>
+      <p style="margin:0;color:var(--text-secondary);font-size:0.8125rem;">${escapeHtml(focus.description)}</p>
+      <div class="muted mono" style="font-size:0.75rem;margin-top:0.5rem;">${linked.length} requests · ${focus.shippedCount} shipped · asked ${focus.ask_count}×</div>
       ${focus.quotes.length ? `
-        <div style="margin-top:12px;display:flex;flex-direction:column;gap:6px;">
+        <div style="margin-top:0.625rem;display:flex;flex-direction:column;gap:0.375rem;">
           ${focus.quotes.map((q) => `
-            <div class="agent-move-box" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:0;">
+            <div class="agent-move-line" style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;margin-top:0;">
               <span>“${escapeHtml(q)}”</span>
               <button type="button" class="btn sm" data-copy-prompt="${escapeHtml(q)}">Copy as prompt</button>
             </div>
@@ -699,8 +663,8 @@ function renderFocusDetailView(): string {
         </div>
       ` : ''}
     </article>
-    <h2 class="sec-head">Linked Requests · ${linked.length}</h2>
-    ${linked.length ? `<div class="grid-2">${linked.map((r) => renderRequestCard(r)).join('')}</div>` : `<div class="empty-box">No requests linked yet.</div>`}
+    <h2 class="sec-head">Linked requests · ${linked.length}</h2>
+    ${linked.length ? `<div class="inset-group">${linked.map((r) => renderRequestRow(r)).join('')}</div>` : `<div class="empty-box">No requests linked yet.</div>`}
   `;
 }
 
@@ -713,21 +677,21 @@ function renderRulesView(): string {
   const editing = activeRule && state.editingRuleId === activeRule.id;
 
   return `
-    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px;">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;margin-bottom:1rem;">
       <div>
-        <h1 style="margin:0;font-size:22px;">${pendingAll.length} learned rules waiting for you. ${approved.length} rules are on.</h1>
-        <p class="muted" style="margin:4px 0 0;">If-then habits extracted from your prompts. Approved rules sync to MY-RULES.md and ~/.gemini/config/rules/my-rules.md.</p>
+        <h1 style="margin:0;font-size:1.25rem;">My Rules <span class="muted" style="font-weight:400;font-size:0.875rem;">· ${pendingAll.length} pending · ${approved.length} active</span></h1>
+        <p class="muted" style="margin:0.1875rem 0 0;font-size:0.7812rem;">If-then habits extracted from your prompts. Approved rules sync to MY-RULES.md.</p>
       </div>
       <button type="button" class="btn primary" id="add-rule-toggle">+ Add rule</button>
     </div>
 
     ${state.addRuleOpen ? `
-      <form class="card" id="add-rule-form" style="margin-bottom:16px;display:grid;gap:10px;">
+      <form class="card" id="add-rule-form" style="margin-bottom:1rem;display:grid;gap:0.625rem;">
         <strong>Add a behavioral rule</strong>
-        <input id="new-rule-when" class="input" placeholder="When (e.g. a task changes core DB or API behavior)" required />
-        <input id="new-rule-then" class="input" placeholder="Then (e.g. write a failing test first and run npm run test:unit)" required />
-        <div style="display:flex;gap:8px;align-items:center;">
-          <select id="new-rule-scope" class="select">
+        <input id="new-rule-when" class="input" aria-label="When condition" placeholder="When (e.g. a task changes core DB or API behavior)" required />
+        <input id="new-rule-then" class="input" aria-label="Then behavior" placeholder="Then (e.g. write a failing test first and run npm run test:unit)" required />
+        <div style="display:flex;gap:0.5rem;align-items:center;">
+          <select id="new-rule-scope" class="select" aria-label="Rule scope">
             <option value="everywhere">Everywhere</option>
             ${state.projects.map((p) => `<option value="${escapeHtml(p)}">${escapeHtml(basename(p))}</option>`).join('')}
           </select>
@@ -739,11 +703,8 @@ function renderRulesView(): string {
 
     <div class="rules-layout">
       <div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-          <div style="display:flex;align-items:center;gap:8px;">
-            <strong>Needs your decision</strong>
-            <span class="badge red">Your move</span>
-          </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.625rem;">
+          <strong style="font-size:0.8125rem;">Needs your decision</strong>
           <div class="segmented">
             ${(['all', 'strong', 'steady', 'light'] as RuleStrengthFilter[]).map((k) => {
               const cnt = k === 'all' ? pendingAll.length : pendingAll.filter((r) => r.strength === k).length;
@@ -752,54 +713,54 @@ function renderRulesView(): string {
           </div>
         </div>
 
-        ${!activeRule ? `<div class="empty-box" style="margin-bottom:18px;">All learned rules have been decided!</div>` : `
-          <article class="card" style="margin-bottom:18px;">
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+        ${!activeRule ? `<div class="empty-box" style="margin-bottom:1.125rem;">All learned rules have been decided!</div>` : `
+          <article class="card" style="margin-bottom:1.125rem;">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.625rem;">
+              <div style="display:flex;align-items:center;gap:0.375rem;flex-wrap:wrap;">
                 <span class="badge">${escapeHtml(activeRule.scope === 'everywhere' ? 'Everywhere' : basename(activeRule.scope))}</span>
                 <span class="badge ${activeRule.source === 'manual' ? 'blue' : 'amber'}">${activeRule.source === 'manual' ? 'Manual' : 'Auto-learned'}</span>
               </div>
-              <div style="display:flex;align-items:center;gap:6px;">
-                <span class="mono muted" style="font-size:12px;">${idx + 1} of ${filteredPending.length}</span>
-                <button type="button" class="btn sm" id="rule-prev" ${idx <= 0 ? 'disabled' : ''}>‹</button>
-                <button type="button" class="btn sm" id="rule-next" ${idx >= filteredPending.length - 1 ? 'disabled' : ''}>›</button>
+              <div style="display:flex;align-items:center;gap:0.375rem;">
+                <span class="mono muted" style="font-size:0.75rem;">${idx + 1} of ${filteredPending.length}</span>
+                <button type="button" class="btn sm" id="rule-prev" aria-label="Previous rule" ${idx <= 0 ? 'disabled' : ''}>‹</button>
+                <button type="button" class="btn sm" id="rule-next" aria-label="Next rule" ${idx >= filteredPending.length - 1 ? 'disabled' : ''}>›</button>
               </div>
             </div>
             ${editing ? `
-              <div style="display:grid;gap:8px;">
-                <input id="edit-rule-when" class="input" value="${escapeHtml(activeRule.when_condition)}" />
-                <input id="edit-rule-then" class="input" value="${escapeHtml(activeRule.then_behavior)}" />
-                <div style="display:flex;gap:8px;">
+              <div style="display:grid;gap:0.5rem;">
+                <input id="edit-rule-when" class="input" aria-label="Edit when condition" value="${escapeHtml(activeRule.when_condition)}" />
+                <input id="edit-rule-then" class="input" aria-label="Edit then behavior" value="${escapeHtml(activeRule.then_behavior)}" />
+                <div style="display:flex;gap:0.5rem;">
                   <button type="button" class="btn sm primary" id="save-edit-rule" data-rule-id="${escapeHtml(activeRule.id)}">Save & Approve</button>
                   <button type="button" class="btn sm ghost" id="cancel-edit-rule">Cancel</button>
                 </div>
               </div>
             ` : `
-              <div style="font-size:13px;color:var(--text-muted);">When <span style="color:var(--text-primary);font-weight:500;">${escapeHtml(activeRule.when_condition)}</span></div>
-              <div style="font-size:15.5px;font-weight:600;margin-top:4px;">Then ${escapeHtml(activeRule.then_behavior)}</div>
-              <div class="muted" style="font-size:12px;margin-top:8px;">${escapeHtml(activeRule.strength)} · seen ${activeRule.repeat_count}×</div>
-              ${parseQuotes(activeRule.quotes_json).slice(0, 2).map((q) => `<div class="agent-move-box">“${escapeHtml(q)}”</div>`).join('')}
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px;">
-                <div style="display:flex;gap:8px;">
-                  <button type="button" class="btn primary" data-rule-act="approve" data-rule-id="${escapeHtml(activeRule.id)}">✓ Approve</button>
-                  <button type="button" class="btn" id="start-edit-rule" data-rule-id="${escapeHtml(activeRule.id)}">✎ Edit first</button>
+              <div style="font-size:0.8125rem;color:var(--text-muted);">When <span style="color:var(--text-primary);font-weight:500;">${escapeHtml(activeRule.when_condition)}</span></div>
+              <div style="font-size:0.9375rem;font-weight:600;margin-top:0.25rem;">Then ${escapeHtml(activeRule.then_behavior)}</div>
+              <div class="muted" style="font-size:0.75rem;margin-top:0.375rem;">${escapeHtml(activeRule.strength)} · seen ${activeRule.repeat_count}×</div>
+              ${parseQuotes(activeRule.quotes_json).slice(0, 2).map((q) => `<div class="agent-move-line">“${escapeHtml(q)}”</div>`).join('')}
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;margin-top:0.875rem;">
+                <div style="display:flex;gap:0.5rem;">
+                  <button type="button" class="btn primary" data-rule-act="approve" data-rule-id="${escapeHtml(activeRule.id)}">Approve</button>
+                  <button type="button" class="btn" id="start-edit-rule" data-rule-id="${escapeHtml(activeRule.id)}">Edit first</button>
                 </div>
-                <button type="button" class="btn ghost" data-rule-act="reject" data-rule-id="${escapeHtml(activeRule.id)}">✕ Reject</button>
+                <button type="button" class="btn ghost" data-rule-act="reject" data-rule-id="${escapeHtml(activeRule.id)}">Reject</button>
               </div>
             `}
           </article>
         `}
 
-        <h2 class="sec-head">Approved Rules · ${approved.length}</h2>
+        <h2 class="sec-head">Approved rules · ${approved.length}</h2>
         ${approved.length === 0 ? `<div class="empty-box">No rules approved yet.</div>` : `
-          <div style="display:flex;flex-direction:column;gap:8px;">
+          <div class="inset-group">
             ${approved.map((r) => `
-              <div class="card" style="padding:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+              <div class="inset-row" style="display:flex;align-items:center;justify-content:space-between;gap:0.625rem;">
                 <div>
-                  <div class="muted" style="font-size:12px;">When ${escapeHtml(r.when_condition)}</div>
-                  <div style="font-weight:600;font-size:13.5px;">Then ${escapeHtml(r.then_behavior)}</div>
+                  <div class="muted" style="font-size:0.75rem;">When ${escapeHtml(r.when_condition)}</div>
+                  <div style="font-weight:600;font-size:0.8125rem;">Then ${escapeHtml(r.then_behavior)}</div>
                 </div>
-                <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                <div style="display:flex;align-items:center;gap:0.375rem;flex-shrink:0;">
                   <span class="badge ${r.source === 'manual' ? 'blue' : 'amber'}">${r.source === 'manual' ? 'Manual' : 'Auto'}</span>
                   <span class="badge green">${escapeHtml(r.scope === 'everywhere' ? 'Everywhere' : basename(r.scope))}</span>
                 </div>
@@ -810,15 +771,15 @@ function renderRulesView(): string {
       </div>
 
       <aside class="card">
-        <div class="mono" style="font-weight:700;font-size:13px;">MY-RULES.md</div>
-        <div class="muted" style="font-size:12px;margin:4px 0 10px;">${approved.length} approved rules synced to Antigravity rules.</div>
-        <div style="display:flex;flex-direction:column;gap:8px;">
-          <button type="button" class="btn" id="preview-rules-btn">👁 Preview MY-RULES.md</button>
+        <div class="mono" style="font-weight:600;font-size:0.8125rem;">MY-RULES.md</div>
+        <div class="muted" style="font-size:0.75rem;margin:0.25rem 0 0.625rem;">${approved.length} approved rules synced to Antigravity rules.</div>
+        <div style="display:flex;flex-direction:column;gap:0.4375rem;">
+          <button type="button" class="btn" id="preview-rules-btn">${ICONS.eye} <span>Preview MY-RULES.md</span></button>
           <button type="button" class="btn" id="copy-rules-snippet-btn">Copy @MY-RULES.md snippet</button>
           <button type="button" class="btn primary" id="sync-rules-btn">Sync to Antigravity Rules</button>
         </div>
         ${state.syncInfo ? `
-          <div class="muted mono" style="font-size:11px;margin-top:10px;word-break:break-all;">
+          <div class="muted mono" style="font-size:0.6875rem;margin-top:0.625rem;word-break:break-all;">
             ${escapeHtml(state.syncInfo.myRulesPath)}<br/>
             ${escapeHtml(state.syncInfo.antigravityRulesPath)}
           </div>
@@ -835,20 +796,20 @@ function renderPastFocusView(): string {
   const maxCount = Math.max(1, ...monthly.map((m) => m.count));
 
   return `
-    <section style="margin-bottom:24px;">
+    <section style="margin-bottom:1.5rem;">
       <h2 class="sec-head">Done Areas · ${doneAreas.length}</h2>
       ${doneAreas.length === 0 ? `<div class="empty-box">No focus areas marked done yet. Open any focus area and click "Mark Done".</div>` : `
         <div class="grid-2">${doneAreas.map((f) => `
           <article class="card interactive" data-open-focus="${escapeHtml(f.id)}">
             <div style="font-weight:600;">${escapeHtml(f.title)}</div>
-            <div class="muted" style="font-size:12px;">${escapeHtml(f.description)}</div>
+            <div class="muted" style="font-size:0.75rem;">${escapeHtml(f.description)}</div>
           </article>
         `).join('')}</div>
       `}
     </section>
 
     <section class="card">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.875rem;">
         <h2 class="sec-head" style="margin:0;">Month by Month · ${monthly.length} months</h2>
         <div class="segmented">
           <button type="button" class="${state.pastSort === 'newest' ? 'active' : ''}" data-past-sort="newest">Newest first</button>
@@ -875,29 +836,29 @@ function renderRequestDetailDrawer(): string {
   return `
     <div class="drawer-backdrop" id="req-drawer-backdrop">
       <div class="drawer" role="dialog" aria-label="Request detail">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
-          <div style="display:flex;gap:6px;align-items:center;">
-            ${r ? `<span class="badge ${r.status === 'shipped' ? 'green' : r.status === 'needs_you' ? 'red' : 'blue'}">${escapeHtml(r.status.toUpperCase())}</span>` : ''}
-            ${r ? `<span class="badge purple">${escapeHtml(basename(r.project_path))}</span>` : ''}
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.875rem;">
+          <div style="display:flex;gap:0.5rem;align-items:center;">
+            ${r ? renderStatusPill(r.status) : ''}
+            ${r ? `<span class="mono muted" style="font-size:0.75rem;">${escapeHtml(basename(r.project_path))}</span>` : ''}
           </div>
-          <button type="button" class="btn sm ghost" id="close-req-drawer">✕</button>
+          <button type="button" class="btn sm ghost" id="close-req-drawer" aria-label="Close detail">✕</button>
         </div>
         ${!d ? `<div class="muted">Loading request details...</div>` : `
-          <h2 style="margin:0 0 8px;font-size:20px;">${escapeHtml(r!.title)}</h2>
-          ${r!.summary ? `<p style="color:var(--text-secondary);font-size:13.5px;">${escapeHtml(r!.summary)}</p>` : ''}
+          <h2 style="margin:0 0 0.5rem;font-size:1.1875rem;">${escapeHtml(r!.title)}</h2>
+          ${r!.summary ? `<p style="color:var(--text-secondary);font-size:0.8125rem;">${escapeHtml(r!.summary)}</p>` : ''}
           ${r!.agent_move ? `
-            <div class="agent-move-box">
+            <div class="agent-move-line">
               <div class="agent-move-label">Agent’s move</div>
               <div>${escapeHtml(r!.agent_move)}</div>
             </div>
           ` : ''}
           <div class="progress-track"><div class="progress-fill ${r!.status === 'shipped' ? 'shipped' : ''}" style="width:${r!.progress_pct}%"></div></div>
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:10px 0 16px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;margin:0.625rem 0 1rem;">
             <select id="move-focus-select" class="select" aria-label="Move to focus area">
               <option value="">Unassigned (Other)</option>
               ${focusOptions.map((f) => `<option value="${escapeHtml(f.id)}" ${r!.focus_area_id === f.id ? 'selected' : ''}>${escapeHtml(f.title)}</option>`).join('')}
             </select>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;" aria-label="State transitions">
+            <div style="display:flex;gap:0.375rem;flex-wrap:wrap;" aria-label="State transitions">
               ${r!.status !== 'working' ? `<button type="button" class="btn sm" data-req-transition="working" data-req-id="${escapeHtml(r!.id)}">Resume Active</button>` : ''}
               ${(r!.status === 'working' || r!.status === 'idle') ? `<button type="button" class="btn sm" data-req-transition="needs_you" data-req-id="${escapeHtml(r!.id)}">Human Handoff</button>` : ''}
               ${r!.status !== 'shipped' ? `<button type="button" class="btn sm primary" data-req-transition="shipped" data-req-id="${escapeHtml(r!.id)}">Mark Shipped</button>` : ''}
@@ -905,10 +866,10 @@ function renderRequestDetailDrawer(): string {
             </div>
           </div>
 
-          <div class="card" style="padding:12px;margin-bottom:14px;">
-            <div style="font-weight:600;font-size:13px;margin-bottom:6px;">Your reply / Continue session</div>
+          <div class="card" style="padding:0.75rem;margin-bottom:0.875rem;">
+            <label for="reply-prompt-box" style="display:block;font-weight:600;font-size:0.7812rem;margin-bottom:0.375rem;">Your reply / Continue session</label>
             <textarea id="reply-prompt-box" class="textarea" rows="3" style="width:100%;" placeholder="Add follow-up instructions to copy with this session's context..."></textarea>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+            <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.5rem;">
               <button type="button" class="btn sm primary" id="copy-resume-prompt">Copy context-rich resume prompt</button>
               <button type="button" class="btn sm" id="copy-cli-cmd">Copy CLI command</button>
             </div>
@@ -921,7 +882,7 @@ function renderRequestDetailDrawer(): string {
             </button>
             ${state.detailOpenSections.has('deliverables') ? `
               <div class="collapsible-body">
-                ${d.deliverables?.length ? d.deliverables.map((f: string) => `<div class="mono" style="font-size:11.5px;padding:2px 0;">• ${escapeHtml(f)}</div>`).join('') : 'No changed files recorded yet.'}
+                ${d.deliverables?.length ? d.deliverables.map((f: string) => `<div class="mono" style="font-size:0.7188rem;padding:2px 0;">• ${escapeHtml(f)}</div>`).join('') : 'No changed files recorded yet.'}
               </div>
             ` : ''}
           </div>
@@ -934,9 +895,9 @@ function renderRequestDetailDrawer(): string {
             ${state.detailOpenSections.has('checkpoints') ? `
               <div class="collapsible-body">
                 ${d.checkpoints?.length ? d.checkpoints.map((c: any) => `
-                  <div style="padding:5px 0;border-bottom:1px solid var(--border-subtle);">
+                  <div style="padding:0.3125rem 0;border-bottom:1px solid var(--border-subtle);">
                     <span class="badge">${escapeHtml(c.reason || 'checkpoint')}</span> <span class="mono muted">${escapeHtml(formatClockTime(c.created_at))}</span>
-                    <div style="margin-top:3px;">${escapeHtml(c.summary || '')}</div>
+                    <div style="margin-top:0.1875rem;">${escapeHtml(c.summary || '')}</div>
                   </div>
                 `).join('') : 'No mid-session checkpoints recorded.'}
               </div>
@@ -951,7 +912,7 @@ function renderRequestDetailDrawer(): string {
             ${state.detailOpenSections.has('story') ? `
               <div class="collapsible-body">
                 ${d.story?.length ? d.story.map((s: any) => `
-                  <div style="padding:5px 0;border-bottom:1px solid var(--border-subtle);">
+                  <div style="padding:0.3125rem 0;border-bottom:1px solid var(--border-subtle);">
                     <strong>${escapeHtml(s.title)}</strong> <span class="mono muted">${escapeHtml(formatShortDate(s.entry_date))}</span>
                     <div class="muted">${escapeHtml(s.narrative || '')}</div>
                   </div>
@@ -968,7 +929,7 @@ function renderRequestDetailDrawer(): string {
             ${state.detailOpenSections.has('records') ? `
               <div class="collapsible-body">
                 ${d.observations?.length ? d.observations.map((o: any) => `
-                  <div style="padding:5px 0;border-bottom:1px solid var(--border-subtle);">
+                  <div style="padding:0.3125rem 0;border-bottom:1px solid var(--border-subtle);">
                     <strong>${escapeHtml(o.function_name)}</strong> <span class="mono muted">${escapeHtml(formatClockTime(o.timestamp))}</span>
                     <div class="muted">${escapeHtml(o.compressed_data || o.function_args || '')}</div>
                   </div>
@@ -989,40 +950,40 @@ function renderBuildStoryDrawer(): string {
   const entries = o.buildStoryOverview?.entries || o.buildStory;
   const groups = o.buildStoryOverview?.groupedByFocus || [];
   const renderEntry = (b: BuildStoryEntry) => `
-    <article class="card" style="padding:12px;">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-        <span class="mono muted" style="font-size:11px;">${escapeHtml(formatShortDate(b.entry_date))} · ${escapeHtml(basename(b.project_path))}${b.files_count ? ` · ${b.files_count} files` : ''}</span>
+    <article class="card" style="padding:0.75rem;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;">
+        <span class="mono muted" style="font-size:0.6875rem;">${escapeHtml(formatShortDate(b.entry_date))} · ${escapeHtml(basename(b.project_path))}${b.files_count ? ` · ${b.files_count} files` : ''}</span>
         ${b.milestone ? `<span class="badge green">${escapeHtml(b.milestone)}</span>` : ''}
       </div>
-      <div style="font-weight:600;margin:4px 0;">${escapeHtml(b.title)}</div>
-      <div style="font-size:12.5px;color:var(--text-secondary);white-space:pre-wrap;">${escapeHtml(b.narrative)}</div>
+      <div style="font-weight:600;margin:0.25rem 0;">${escapeHtml(b.title)}</div>
+      <div style="font-size:0.7812rem;color:var(--text-secondary);white-space:pre-wrap;">${escapeHtml(b.narrative)}</div>
     </article>
   `;
   return `
     <div class="drawer-backdrop" id="story-drawer-backdrop">
       <div class="drawer" role="dialog" aria-label="Build Story">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
-          <strong style="font-size:18px;">Build Story</strong>
-          <button type="button" class="btn sm ghost" id="close-story-drawer">✕</button>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.875rem;">
+          <strong style="font-size:1.0625rem;">Build Story</strong>
+          <button type="button" class="btn sm ghost" id="close-story-drawer" aria-label="Close Build Story">✕</button>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:16px;">
-          <div class="card" style="padding:12px;"><div style="font-size:20px;font-weight:700;">${vel ? vel.sessionsThisWeek : o.allRequests.length}</div><div class="muted" style="font-size:12px;">sessions / wk</div></div>
-          <div class="card" style="padding:12px;"><div style="font-size:20px;font-weight:700;">${vel ? vel.shippedThisWeek : 0}</div><div class="muted" style="font-size:12px;">shipped / wk</div></div>
-          <div class="card" style="padding:12px;"><div style="font-size:20px;font-weight:700;">${vel ? vel.filesTouchedThisWeek : 0}</div><div class="muted" style="font-size:12px;">files touched / wk</div></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5rem,1fr));gap:0.625rem;margin-bottom:1rem;">
+          <div class="card" style="padding:0.75rem;"><div style="font-size:1.25rem;font-weight:700;">${vel ? vel.sessionsThisWeek : o.allRequests.length}</div><div class="muted" style="font-size:0.75rem;">sessions / wk</div></div>
+          <div class="card" style="padding:0.75rem;"><div style="font-size:1.25rem;font-weight:700;">${vel ? vel.shippedThisWeek : 0}</div><div class="muted" style="font-size:0.75rem;">shipped / wk</div></div>
+          <div class="card" style="padding:0.75rem;"><div style="font-size:1.25rem;font-weight:700;">${vel ? vel.filesTouchedThisWeek : 0}</div><div class="muted" style="font-size:0.75rem;">files touched / wk</div></div>
         </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.75rem;">
           <div class="sec-head" style="margin:0;">${state.buildStoryGroupBy === 'focus' ? 'By Focus Area' : 'By Date'}</div>
           <div class="segmented">
             <button type="button" class="${state.buildStoryGroupBy === 'date' ? 'active' : ''}" data-story-group="date">By Date</button>
             <button type="button" class="${state.buildStoryGroupBy === 'focus' ? 'active' : ''}" data-story-group="focus">By Focus</button>
           </div>
         </div>
-        <div style="display:flex;flex-direction:column;gap:10px;">
+        <div style="display:flex;flex-direction:column;gap:0.625rem;">
           ${state.buildStoryGroupBy === 'focus' && groups.length > 0
             ? groups.map((g) => `
-              <div style="margin-bottom:10px;">
-                <div class="sec-head" style="margin-bottom:6px;">${escapeHtml(g.focusTitle)} · ${g.entries.length}</div>
-                <div style="display:flex;flex-direction:column;gap:8px;">${g.entries.map(renderEntry).join('')}</div>
+              <div style="margin-bottom:0.625rem;">
+                <div class="sec-head" style="margin-bottom:0.375rem;">${escapeHtml(g.focusTitle)} · ${g.entries.length}</div>
+                <div style="display:flex;flex-direction:column;gap:0.5rem;">${g.entries.map(renderEntry).join('')}</div>
               </div>
             `).join('')
             : (entries.map(renderEntry).join('') || `<div class="empty-box">No build story entries yet.</div>`)}
@@ -1036,12 +997,12 @@ function renderRulesPreviewModal(): string {
   if (!state.rulePreviewOpen || !state.syncInfo) return '';
   return `
     <div class="modal-backdrop" id="rules-preview-backdrop">
-      <div class="modal" style="max-width:680px;padding:20px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <div class="modal" style="max-width:42.5rem;padding:1.25rem;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.625rem;">
           <strong class="mono">MY-RULES.md Preview</strong>
-          <button type="button" class="btn sm ghost" id="close-rules-preview">✕</button>
+          <button type="button" class="btn sm ghost" id="close-rules-preview" aria-label="Close rules preview">✕</button>
         </div>
-        <pre class="console-pre" style="max-height:60vh;border-radius:8px;padding:14px;">${escapeHtml(state.syncInfo.markdown || '')}</pre>
+        <pre class="console-pre" style="max-height:60vh;border-radius:0.5rem;padding:0.875rem;">${escapeHtml(state.syncInfo.markdown || '')}</pre>
       </div>
     </div>
   `;
@@ -1049,15 +1010,15 @@ function renderRulesPreviewModal(): string {
 
 function renderWorkSkeleton(): string {
   return `
-    <div aria-busy="true" style="display:flex;flex-direction:column;gap:16px;">
-      <div class="skeleton-line" style="width:220px;height:22px;"></div>
+    <div aria-busy="true" style="display:flex;flex-direction:column;gap:1rem;">
+      <div class="skeleton-line" style="width:13.75rem;height:1.375rem;"></div>
       <div class="grid-2">
         <div class="skeleton-card"></div>
         <div class="skeleton-card"></div>
       </div>
-      <div class="skeleton-line" style="width:160px;height:16px;margin-top:8px;"></div>
-      <div class="skeleton" style="height:54px;"></div>
-      <div class="skeleton" style="height:54px;"></div>
+      <div class="skeleton-line" style="width:10rem;height:1rem;margin-top:0.5rem;"></div>
+      <div class="skeleton" style="height:3.375rem;"></div>
+      <div class="skeleton" style="height:3.375rem;"></div>
     </div>
   `;
 }
@@ -1073,9 +1034,9 @@ function renderMainContent(): string {
   if (state.view === 'other') {
     const other = state.overview.allRequests.filter((r) => !r.focus_area_id);
     return `
-      <h1 style="margin:0 0 6px;font-size:22px;">Other Requests</h1>
-      <p class="muted" style="margin:0 0 16px;">Requests not assigned to a focus area yet.</p>
-      ${other.length ? `<div class="grid-2">${other.map((r) => renderRequestCard(r)).join('')}</div>` : `<div class="empty-box">All requests are linked to focus areas.</div>`}
+      <h1 style="margin:0 0 0.25rem;font-size:1.25rem;">Unassigned requests</h1>
+      <p class="muted" style="margin:0 0 0.875rem;font-size:0.7812rem;">Requests not linked to a focus area yet.</p>
+      ${other.length ? `<div class="inset-group">${other.map((r) => renderRequestRow(r)).join('')}</div>` : `<div class="empty-box">All requests are linked to focus areas.</div>`}
     `;
   }
   return renderMyWorkView();
@@ -1114,6 +1075,14 @@ function bindEvents(): void {
 
   document.querySelectorAll<HTMLElement>('[data-open-req]').forEach((el) => {
     el.onclick = () => void loadRequestDetail(el.dataset.openReq || '');
+    if (el.tagName !== 'BUTTON' && el.tagName !== 'A') {
+      el.onkeydown = (ev) => {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
+          void loadRequestDetail(el.dataset.openReq || '');
+        }
+      };
+    }
   });
   document.querySelectorAll<HTMLElement>('[data-open-focus]').forEach((el) => {
     el.onclick = () => {
@@ -1164,17 +1133,9 @@ function bindEvents(): void {
       if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
     };
   }
-  document.querySelectorAll<HTMLButtonElement>('[data-art-mode]').forEach((btn) => {
-    btn.onclick = () => {
-      const mode = (btn.dataset.artMode as ArtworkMode) || 'compact';
-      state.artworkMode = mode;
-      try { localStorage.setItem('antigravity-mem:artwork', mode); } catch { }
-      render();
-    };
-  });
 
   document.querySelectorAll<HTMLButtonElement>('[data-req-layout]').forEach((b) => {
-    b.onclick = () => { state.reqLayout = (b.dataset.reqLayout as ReqLayout) || 'cards'; render(); };
+    b.onclick = () => { state.reqLayout = (b.dataset.reqLayout as ReqLayout) || 'list'; render(); };
   });
   document.querySelectorAll<HTMLButtonElement>('[data-req-filter]').forEach((b) => {
     b.onclick = () => { state.reqFilter = (b.dataset.reqFilter as ReqFilter) || 'all'; render(); };

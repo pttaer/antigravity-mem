@@ -7,52 +7,54 @@
   <style>
     :root {
       color-scheme: light dark;
-      --bg-primary: var(--color-background-primary, #f8fafc);
+      --bg-primary: var(--color-background-primary, #f5f5f7);
       --bg-secondary: var(--color-background-secondary, #ffffff);
-      --bg-tertiary: var(--color-background-tertiary, #f1f5f9);
-      --bg-info: var(--color-background-info, rgba(56, 189, 248, 0.12));
-      --bg-success: var(--color-background-success, rgba(22, 163, 74, 0.12));
-      --bg-warning: var(--color-background-warning, rgba(217, 119, 6, 0.12));
-      --bg-danger: var(--color-background-danger, rgba(220, 38, 38, 0.12));
-      --text-primary: var(--color-text-primary, #0f172a);
-      --text-secondary: var(--color-text-secondary, #475569);
-      --text-tertiary: var(--color-text-tertiary, #576375);
-      --text-info: var(--color-text-info, #3b66e0);
-      --text-success: var(--color-text-success, #1a7f37);
+      --bg-tertiary: var(--color-background-tertiary, #efeff4);
+      --bg-info: var(--color-background-info, rgba(0, 122, 255, 0.12));
+      --bg-success: var(--color-background-success, rgba(36, 138, 61, 0.12));
+      --bg-warning: var(--color-background-warning, rgba(154, 103, 0, 0.12));
+      --bg-danger: var(--color-background-danger, rgba(215, 0, 21, 0.11));
+      --text-primary: var(--color-text-primary, #1d1d1f);
+      --text-secondary: var(--color-text-secondary, #515154);
+      --text-tertiary: var(--color-text-tertiary, #6e6e73);
+      --text-info: var(--color-text-info, #007aff);
+      --text-success: var(--color-text-success, #248a3d);
       --text-warning: var(--color-text-warning, #9a6700);
-      --text-danger: var(--color-text-danger, #cf222e);
-      --border-primary: var(--color-border-primary, #cbd5e1);
-      --border-secondary: var(--color-border-secondary, #e2e8f0);
-      --ring-primary: var(--color-ring-primary, #3b66e0);
-      --font: var(--font-sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
-      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --text-danger: var(--color-text-danger, #d70015);
+      --border-primary: var(--color-border-primary, rgba(60, 60, 67, 0.22));
+      --border-secondary: var(--color-border-secondary, rgba(60, 60, 67, 0.12));
+      --ring-primary: var(--color-ring-primary, #007aff);
+      --font: var(--font-sans, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif);
+      --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
     }
 
     [data-theme="dark"] {
-      --bg-primary: var(--color-background-primary, #0e1015);
-      --bg-secondary: var(--color-background-secondary, #151821);
-      --bg-tertiary: var(--color-background-tertiary, #1c202b);
-      --text-primary: var(--color-text-primary, #f1f5f9);
-      --text-secondary: var(--color-text-secondary, #94a3b8);
-      --text-tertiary: var(--color-text-tertiary, #8896ab);
-      --text-info: var(--color-text-info, #38bdf8);
-      --text-success: var(--color-text-success, #4ade80);
-      --text-warning: var(--color-text-warning, #fbbf24);
-      --text-danger: var(--color-text-danger, #f87171);
-      --border-primary: var(--color-border-primary, #2c3344);
-      --border-secondary: var(--color-border-secondary, #212633);
-      --ring-primary: var(--color-ring-primary, #3b66e0);
+      --bg-primary: var(--color-background-primary, #1c1c1e);
+      --bg-secondary: var(--color-background-secondary, #2c2c2e);
+      --bg-tertiary: var(--color-background-tertiary, #363638);
+      --text-primary: var(--color-text-primary, #f5f5f7);
+      --text-secondary: var(--color-text-secondary, #aeaeb2);
+      --text-tertiary: var(--color-text-tertiary, #8e8e93);
+      --text-info: var(--color-text-info, #0a84ff);
+      --text-success: var(--color-text-success, #30d158);
+      --text-warning: var(--color-text-warning, #ffd60a);
+      --text-danger: var(--color-text-danger, #ff453a);
+      --border-primary: var(--color-border-primary, rgba(255, 255, 255, 0.18));
+      --border-secondary: var(--color-border-secondary, rgba(255, 255, 255, 0.10));
+      --ring-primary: var(--color-ring-primary, #0a84ff);
     }
 
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      padding: 12px 14px 18px;
+      padding: 10px 14px 18px;
       background: var(--bg-primary);
       color: var(--text-primary);
       font-family: var(--font);
       font-size: 13px;
-      line-height: 1.5;
+      line-height: 1.48;
+      font-variant-numeric: tabular-nums;
+      -webkit-font-smoothing: antialiased;
     }
 
     .topbar {
@@ -67,50 +69,49 @@
     .brand {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
       font-weight: 600;
-      font-size: 14px;
+      font-size: 13.5px;
+      letter-spacing: -0.01em;
     }
-    .brand svg { width: 20px; height: 20px; flex-shrink: 0; }
-    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .brand svg { width: 17px; height: 17px; flex-shrink: 0; color: var(--ring-primary); }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
 
-    select, input, button {
+    select, input, button, .full-ui-link {
       font-family: inherit;
       font-size: 12px;
       color: var(--text-primary);
       background: var(--bg-secondary);
-      border: 1px solid var(--border-primary);
+      border: 1px solid var(--border-secondary);
       border-radius: 6px;
-      padding: 5px 8px;
+      padding: 4px 9px;
+      text-decoration: none;
     }
-    select:focus, input:focus, button:focus-visible {
+    input { border-color: var(--border-primary); }
+    select:focus-visible, input:focus-visible, button:focus-visible, .full-ui-link:focus-visible {
       outline: 2px solid var(--ring-primary);
       outline-offset: 1px;
     }
     button { cursor: pointer; font-weight: 500; }
-    button:hover:not(:disabled) { background: var(--bg-tertiary); }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button:hover:not(:disabled), .full-ui-link:hover { background: var(--bg-tertiary); border-color: var(--border-primary); }
+    button:disabled { opacity: 0.42; cursor: not-allowed; }
     button.primary {
       background: var(--ring-primary);
       color: #ffffff;
       border-color: var(--ring-primary);
     }
-    button.primary:hover:not(:disabled) { filter: brightness(1.08); }
+    button.primary:hover:not(:disabled) { filter: brightness(1.06); }
 
     .stats {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-      gap: 8px;
-      margin: 10px 0;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 12px;
+      margin: 8px 0;
+      font-size: 11.5px;
+      color: var(--text-tertiary);
     }
-    .stat {
-      background: var(--bg-secondary);
-      border: 1px solid var(--border-secondary);
-      border-radius: 8px;
-      padding: 8px 10px;
-    }
-    .stat-label { font-size: 11px; color: var(--text-tertiary); }
-    .stat-value { font-size: 16px; font-weight: 600; margin-top: 2px; }
+    .stats strong { color: var(--text-primary); font-weight: 600; }
 
     .tabs-row {
       display: flex;
@@ -120,35 +121,43 @@
       gap: 8px;
       margin: 8px 0 10px;
     }
-    .tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+    .tabs {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 2px;
+      background: var(--bg-tertiary);
+      padding: 2px;
+      border-radius: 7px;
+    }
     .tab {
       background: transparent;
-      border: 1px solid transparent;
-      border-radius: 6px;
-      padding: 5px 10px;
+      border: none;
+      border-radius: 5px;
+      padding: 4px 9px;
       color: var(--text-secondary);
     }
+    .tab:hover:not(.active) { background: transparent; color: var(--text-primary); }
     .tab.active {
       background: var(--bg-secondary);
-      border-color: var(--border-primary);
       color: var(--text-primary);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
     }
 
     .search-box {
       display: flex;
-      flex: 1 1 220px;
-      max-width: 360px;
-      gap: 6px;
+      flex: 1 1 200px;
+      max-width: 340px;
+      gap: 5px;
     }
     .search-box input { flex: 1; min-width: 120px; }
 
     .settings-panel {
       display: none;
-      margin-bottom: 10px;
+      margin: 8px 0 10px;
       padding: 10px 12px;
       background: var(--bg-secondary);
-      border: 1px solid var(--border-primary);
-      border-radius: 8px;
+      border: 1px solid var(--border-secondary);
+      border-radius: 9px;
       gap: 10px;
       flex-wrap: wrap;
       align-items: end;
@@ -158,49 +167,46 @@
     .field input { width: 120px; }
 
     .status-line {
-      font-size: 12px;
-      color: var(--text-secondary);
-      margin-bottom: 8px;
-      min-height: 18px;
+      font-size: 11.5px;
+      color: var(--text-tertiary);
+      margin-bottom: 6px;
+      min-height: 16px;
     }
-    .list { display: flex; flex-direction: column; gap: 8px; }
-    .card {
+    .list {
       background: var(--bg-secondary);
       border: 1px solid var(--border-secondary);
-      border-radius: 8px;
-      padding: 10px 12px;
-      transition: border-color 0.15s ease, transform 0.15s ease;
+      border-radius: 10px;
+      overflow: hidden;
     }
-    .card:hover {
-      border-color: var(--ring-primary);
+    .card {
+      padding: 11px 13px;
+      border-bottom: 1px solid var(--border-secondary);
     }
+    .card:last-child { border-bottom: none; }
     .card-head {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 6px;
-      margin-bottom: 4px;
+      margin-bottom: 3px;
     }
     .card-title { font-weight: 600; font-size: 13px; word-break: break-word; }
-    .card-meta { font-size: 11px; color: var(--text-tertiary); font-family: var(--mono); }
+    .card-meta { font-size: 11px; color: var(--text-tertiary); font-family: var(--mono); margin-bottom: 3px; }
     .badges { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
     .badge {
       display: inline-block;
       padding: 1px 6px;
-      border-radius: 999px;
-      font-size: 10px;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.03em;
+      border-radius: 5px;
+      font-size: 10.5px;
+      font-weight: 500;
       background: var(--bg-tertiary);
       color: var(--text-secondary);
-      border: 1px solid var(--border-primary);
     }
-    .badge.info { background: var(--bg-info); color: var(--text-info); border-color: transparent; }
-    .badge.success { background: var(--bg-success); color: var(--text-success); border-color: transparent; }
-    .badge.warning { background: var(--bg-warning); color: var(--text-warning); border-color: transparent; }
-    .badge.danger { background: var(--bg-danger); color: var(--text-danger); border-color: transparent; }
+    .badge.info { background: var(--bg-info); color: var(--text-info); }
+    .badge.success { background: var(--bg-success); color: var(--text-success); }
+    .badge.warning { background: var(--bg-warning); color: var(--text-warning); }
+    .badge.danger { background: var(--bg-danger); color: var(--text-danger); }
 
     .card-body {
       font-size: 12px;
@@ -208,14 +214,14 @@
       white-space: pre-wrap;
       word-break: break-word;
     }
-    .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
     .file-chip {
       font-family: var(--mono);
       font-size: 11px;
-      padding: 2px 7px;
+      padding: 1px 6px;
       border-radius: 4px;
       background: var(--bg-tertiary);
-      border: 1px solid var(--border-primary);
+      border: 1px solid var(--border-secondary);
       color: var(--text-primary);
       cursor: pointer;
     }
@@ -224,10 +230,27 @@
     .card-actions {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 8px;
+      gap: 5px;
+      margin-top: 7px;
     }
     .card-actions button { font-size: 11px; padding: 3px 8px; }
+    .card-title-row { display: flex; align-items: flex-start; gap: 7px; min-width: 0; flex: 1; }
+    .select-cb { margin: 2px 0 0; width: 14px; height: 14px; flex-shrink: 0; accent-color: var(--ring-primary); cursor: pointer; }
+    .selection-bar {
+      display: none;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 11px;
+      margin-bottom: 8px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-secondary);
+      border-radius: 8px;
+      font-size: 12px;
+    }
+    .selection-bar.open { display: flex; }
+    .selection-bar .controls button { font-size: 11px; padding: 3px 9px; }
 
     .pager {
       display: flex;
@@ -241,26 +264,16 @@
       text-align: center;
       padding: 24px 12px;
       color: var(--text-tertiary);
-      background: var(--bg-secondary);
-      border: 1px dashed var(--border-primary);
-      border-radius: 8px;
     }
   </style>
 </head>
 <body>
   <div class="topbar">
     <div class="brand">
-      <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
-        <defs>
-          <linearGradient id="ag-mcp-grad" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stop-color="#38bdf8"/>
-            <stop offset="100%" stop-color="#a855f7"/>
-          </linearGradient>
-        </defs>
-        <circle cx="16" cy="16" r="14" stroke="url(#ag-mcp-grad)" stroke-width="1.5" opacity="0.35"/>
-        <ellipse cx="16" cy="16" rx="13" ry="5" stroke="url(#ag-mcp-grad)" stroke-width="1.8" transform="rotate(-30 16 16)"/>
-        <ellipse cx="16" cy="16" rx="13" ry="5" stroke="url(#ag-mcp-grad)" stroke-width="1.8" transform="rotate(30 16 16)"/>
-        <circle cx="16" cy="16" r="3.8" fill="url(#ag-mcp-grad)"/>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <ellipse cx="12" cy="12" rx="9" ry="3.8" transform="rotate(-30 12 12)"/>
+        <ellipse cx="12" cy="12" rx="9" ry="3.8" transform="rotate(30 12 12)"/>
+        <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/>
       </svg>
       <span>Antigravity Memory</span>
     </div>
@@ -268,7 +281,7 @@
       <select id="project-select" aria-label="Project"></select>
       <button id="refresh-btn" type="button">Refresh</button>
       <button id="settings-btn" type="button">Settings</button>
-      <a href="http://127.0.0.1:37788/" target="_blank" rel="noopener" style="font-size:12px;padding:5px 8px;border:1px solid var(--border-primary);border-radius:6px;background:var(--bg-secondary);color:var(--text-primary);text-decoration:none;">Full UI ↗</a>
+      <a class="full-ui-link" id="full-ui-link" href="http://127.0.0.1:37788/" target="_blank" rel="noopener">Full UI ↗</a>
     </div>
   </div>
 
@@ -297,13 +310,14 @@
       <button class="tab" data-tab="search" type="button">Search</button>
     </div>
     <form class="search-box" id="search-form">
-      <input id="search-input" type="search" placeholder="Search memory (FTS5 + semantic)..." />
+      <input id="search-input" type="search" aria-label="Search memory" placeholder="Search memory…" />
       <button type="submit">Go</button>
     </form>
   </div>
   <div class="chips" id="kind-filters" style="margin-bottom:8px;"></div>
 
   <div class="status-line" id="status-line">Connecting to host...</div>
+  <div class="selection-bar" id="selection-bar"></div>
   <div class="list" id="feed-list"></div>
   <div class="pager" id="pager"></div>
 

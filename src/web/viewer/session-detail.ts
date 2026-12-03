@@ -1,4 +1,4 @@
-import { escapeHtml, formatRelativeAge, formatShortDate, formatTimestamp } from '../shared/format';
+import { ICONS, escapeHtml, formatRelativeAge, formatShortDate, formatTimestamp } from '../shared/format';
 import { foldTimelineEntries, renderInlineDeleteControl } from './feed-helpers';
 
 export interface SessionDetailState {
@@ -61,14 +61,14 @@ export function renderSessionDetailPage(
 ): string {
   if (sd.loading) {
     return `
-      <div style="margin-bottom:14px;"><button type="button" class="btn sm ghost" id="sd-back-btn">← Sessions</button></div>
-      <div class="skeleton-card" style="height:180px;margin-bottom:14px;"></div>
-      <div class="skeleton-card" style="height:120px;"></div>
+      <div style="margin-bottom:0.875rem;"><button type="button" class="btn sm ghost" id="sd-back-btn">← Sessions</button></div>
+      <div class="skeleton-card" style="height:11.25rem;margin-bottom:0.875rem;"></div>
+      <div class="skeleton-card" style="height:7.5rem;"></div>
     `;
   }
   if (sd.error || !sd.data) {
     return `
-      <div style="margin-bottom:14px;"><button type="button" class="btn sm ghost" id="sd-back-btn">← Sessions</button></div>
+      <div style="margin-bottom:0.875rem;"><button type="button" class="btn sm ghost" id="sd-back-btn">← Sessions</button></div>
       <div class="empty-box">${escapeHtml(sd.error || 'Session not found.')}</div>
     `;
   }
@@ -101,22 +101,22 @@ export function renderSessionDetailPage(
   const kinds = ['all', 'discovery', 'change', 'feature', 'decision', 'bugfix'];
 
   return `
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.875rem;">
       <button type="button" class="btn sm ghost" id="sd-back-btn">← All Sessions</button>
-      <div style="display:flex;align-items:center;gap:8px;">
+      <div style="display:flex;align-items:center;gap:0.5rem;">
         <span class="badge ${sess.status === 'active' ? 'blue' : 'green'}">${escapeHtml(String(sess.status || '').toUpperCase())}</span>
         ${renderInlineDeleteControl(sess.id, 'session', opts.armedDeleteKey, opts.busyDeleteKey)}
       </div>
     </div>
 
-    <div style="margin-bottom:16px;">
-      <h1 style="margin:0;font-size:22px;">${escapeHtml(sess.title || 'Session Detail')}</h1>
-      <div class="muted mono" style="font-size:12px;margin-top:4px;">
+    <div style="margin-bottom:1rem;">
+      <h1 style="margin:0;font-size:1.375rem;">${escapeHtml(sess.title || 'Session Detail')}</h1>
+      <div class="muted mono" style="font-size:0.75rem;margin-top:0.25rem;">
         ${escapeHtml(sess.project || '')} · Started ${escapeHtml(formatShortDate(sess.created_at))} ${escapeHtml(formatTimestamp(sess.created_at, opts.timeMode))} (${escapeHtml(formatRelativeAge(sess.created_at))} ago) · ${obs.length} observations
       </div>
     </div>
 
-    ${(sess.summary || summary?.completed) ? `<div style="margin-bottom:18px;">${opts.renderSummary({
+    ${(sess.summary || summary?.completed) ? `<div class="inset-group" style="margin-bottom:1.125rem;">${opts.renderSummary({
       uid: `sum-${sess.id}`,
       entryKind: 'summary',
       filterKind: 'summary',
@@ -140,28 +140,28 @@ export function renderSessionDetailPage(
         try { structured = JSON.parse(active.summary_json); } catch { }
       }
       return `
-        <section class="card" style="margin-bottom:18px;" aria-label="Turn progression">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
-            <div style="display:flex;align-items:center;gap:8px;">
-              <strong style="font-size:13.5px;">Turn Progression</strong>
+        <section class="card" style="margin-bottom:1.125rem;" aria-label="Turn progression">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:0.625rem;flex-wrap:wrap;margin-bottom:0.625rem;">
+            <div style="display:flex;align-items:center;gap:0.5rem;">
+              <strong style="font-size:0.8438rem;">Turn Progression</strong>
               <span class="badge blue">Turn ${Number(active.prompt_number || idx + 1)} / ${sd.checkpoints.length}</span>
               <span class="badge">${escapeHtml(active.reason || 'turn')}</span>
             </div>
-            <div style="display:flex;align-items:center;gap:6px;">
+            <div style="display:flex;align-items:center;gap:0.375rem;">
               <button type="button" class="btn sm" id="sd-chk-prev" ${idx <= 0 ? 'disabled' : ''}>‹ Prev</button>
               <button type="button" class="btn sm" id="sd-chk-next" ${idx >= sd.checkpoints.length - 1 ? 'disabled' : ''}>Next ›</button>
             </div>
           </div>
           ${sd.checkpoints.length > 1 ? `
-            <input id="sd-chk-range" type="range" min="0" max="${sd.checkpoints.length - 1}" value="${idx}" style="width:100%;margin-bottom:10px;accent-color:var(--accent-primary);" aria-label="Scrub summary checkpoints" />
+            <input id="sd-chk-range" type="range" min="0" max="${sd.checkpoints.length - 1}" value="${idx}" style="width:100%;margin-bottom:0.625rem;accent-color:var(--accent-primary);" aria-label="Scrub summary checkpoints" />
           ` : ''}
-          <div class="mono muted" style="font-size:11.5px;margin-bottom:6px;">
+          <div class="mono muted" style="font-size:0.7188rem;margin-bottom:0.375rem;">
             ${escapeHtml(formatShortDate(active.created_at))} ${escapeHtml(formatTimestamp(active.created_at, opts.timeMode))}
             ${active.prompt_chars ? ` · ${Number(active.prompt_chars).toLocaleString()} chars` : ''}
           </div>
           <div class="mem-body">${escapeHtml(active.summary || '')}</div>
           ${structured?.filesChanged?.length ? `
-            <div class="file-chips" style="margin-top:8px;">
+            <div class="file-chips" style="margin-top:0.5rem;">
               ${structured.filesChanged.slice(0, 8).map((f: string) => `<span class="file-chip">${escapeHtml(f)}</span>`).join('')}
             </div>
           ` : ''}
@@ -179,14 +179,14 @@ export function renderSessionDetailPage(
 
     <div class="search-row">
       <div class="search-wrap">
-        <span class="search-icon">🔍</span>
-        <input id="sd-search-input" class="input" type="search" value="${escapeHtml(sd.query)}" placeholder="Filter observations in this session..." />
+        <span class="search-icon">${ICONS.search}</span>
+        <input id="sd-search-input" class="input" type="search" aria-label="Filter observations in this session" value="${escapeHtml(sd.query)}" placeholder="Filter observations in this session..." />
       </div>
-      <span class="mono muted" style="font-size:12px;margin-left:auto;">${filteredObs.length} of ${obs.length}</span>
+      <span class="mono muted" style="font-size:0.75rem;margin-left:auto;">${filteredObs.length} of ${obs.length}</span>
     </div>
 
     ${folded.length === 0 ? `<div class="empty-box">No observations match this filter in this session.</div>` : `
-      <div class="timeline-list">
+      <div class="inset-group">
         ${folded.map((item) => item.entryKind === 'folded-prompt' ? '' : opts.renderObservation(item)).join('')}
       </div>
     `}

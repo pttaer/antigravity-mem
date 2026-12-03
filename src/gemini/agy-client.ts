@@ -29,7 +29,7 @@ function findAgy(): string | null {
 
   const whichCmd = process.platform === 'win32' ? 'where agy' : 'which agy';
   try {
-    const which = execSync(whichCmd, { stdio: ['ignore', 'pipe', 'ignore'], timeout: 3000 });
+    const which = execSync(whichCmd, { stdio: ['ignore', 'pipe', 'ignore'], timeout: 3000, windowsHide: true });
     const p = which.toString().trim().split(/\r?\n/)[0].trim();
     if (p && fs.existsSync(p)) return p;
   } catch { }
@@ -86,6 +86,7 @@ export async function resolveAgyModelAsync(): Promise<string | null> {
   try {
     const { stdout } = await execFileAsync(agyPath, ['models'], {
       timeout: 5000,
+      windowsHide: true,
       env: { ...process.env, ANTIGRAVITY_MEM_SKIP_HOOKS: '1' }
     });
     cachedAutoAgyModel = selectNewestGeminiModel(stdout.toString());
@@ -117,6 +118,7 @@ export async function callAgy(prompt: string, timeoutMs = AGY_TIMEOUT_MS): Promi
     console.error('[Agy] spawning', { model: model || 'agy-default', args, promptChars: prompt.length, promptPreview: prompt.slice(0, 300) });
     const child = spawn(agyPath, args, {
       stdio: ['pipe', 'pipe', 'pipe'],
+      windowsHide: true,
       // Run in temp dir so agy doesn't ingest workspace AGENTS.md / run repo tools,
       // and disable antigravity-memory hooks to prevent recursive sessions.
       cwd: os.tmpdir(),
