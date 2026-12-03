@@ -11,14 +11,14 @@ Stop re-explaining your codebase, architectural decisions, and past bugfixes eve
 
 ---
 
-## Why Antigravity Memory?
+## Key Features
 
-- **Zero-Friction Capture via Lifecycle Hooks** — Automatically records tool calls, file edits, discoveries, and decisions across sessions without manual copy-pasting.
-- **Token-Efficient 3-Step Progressive Retrieval** — Injects a compact index at session start and lets your agent fetch full timelines, observations, or notes only when needed.
-- **Structured Session Summaries & Mid-Session Checkpoints** — Summarizes work into clear sections (*Task, Files, Investigated, Learned, Open, Key Actions*) with budget-aware checkpoints.
+- **Zero-Friction Lifecycle Capture** — Hooks (`SessionStart`, `PreInvocation`, `PostToolUse`, `Stop`, `SessionEnd`, `Compact`) automatically record file edits, discoveries, and decisions without manual copy-pasting.
+- **Token-Efficient Context & Progressive Retrieval** — Injects a compact start-once context (~1,200 chars) at session start and lets your agent drill down on demand via a 3-step search flow (`/mem-search`).
+- **Structured Session Summaries & Checkpoints** — Organizes work into clear sections (*Task, Files, Investigated, Learned, Open, Key Actions*) with budget-aware mid-session checkpoints.
 - **Hybrid Local Search (FTS5 + Semantic)** — Instant full-text search via SQLite FTS5 combined with cosine-similarity semantic ranking, stored 100% locally in `~/.antigravity-mem/memory.db`.
-- **Interactive Web Dashboard & Embedded MCP App** — Browse sessions, live SSE activity feeds, build stories, and work-view review stacks at `http://127.0.0.1:37788` or directly inside your IDE via `memory_open_viewer`.
-- **Flexible LLM Backend** — Works with `GEMINI_API_KEY` or falls back to the local `agy` CLI when no API key is configured.
+- **Web Dashboard & Embedded MCP App** — Browse live activity feeds, work-view review stacks, sessions, notes, behavioral rules, and build stories at `http://127.0.0.1:37788` or directly inside your IDE via `memory_open_viewer`.
+- **Flexible LLM Backend** — Works with `GEMINI_API_KEY` (`gemini-flash-latest`) or falls back to the local `agy` CLI when no API key is configured.
 
 ---
 
@@ -27,15 +27,15 @@ Stop re-explaining your codebase, architectural decisions, and past bugfixes eve
 ```text
 Antigravity IDE / Gemini CLI / MCP Client
   │
-  ├── Lifecycle Hooks (SessionStart / PreInvocation / PostTool / Stop)
+  ├── Lifecycle Hooks (SessionStart / PreInvocation / PostToolUse / Stop / SessionEnd / Compact)
   │     └──▶ Background Worker Daemon (127.0.0.1:37788)
   │            ├── Signal Filter & Deduplication
   │            ├── Event-Driven Compression & Summarizer Queue
   │            ├── SQLite + FTS5 Store (~/.antigravity-mem/memory.db)
-  │            └── Web Viewer & Work View (SSE Live Updates)
+  │            └── Web Dashboard & Work View (SSE Live Updates)
   │
   └── MCP Server (stdio + MCP App UI)
-        └── 20+ memory_* tools + interactive viewer panel
+        └── 17 agent-facing memory_* tools + embedded interactive viewer
 ```
 
 ---
@@ -43,51 +43,61 @@ Antigravity IDE / Gemini CLI / MCP Client
 ## Quick Start
 
 ### From Source
+
 ```bash
 git clone https://github.com/pttaer/antigravity-mem.git
 cd antigravity-mem
 npm install && npm run setup
 ```
-*(If dependencies are already installed: `npm run setup`)*
+
+*(If dependencies are already installed, run `npm run setup`.)*
 
 ### Via NPX
+
 ```bash
 npx antigravity-memory init -y
 ```
 
 ### Verify Installation
+
 ```bash
 antigravity-mem verify
 ```
-Then restart your IDE—memory hooks, rules, skills, and MCP tools are active across all projects.
+
+Restart your IDE after verification — memory hooks, rules, skills, and MCP tools will be active across all projects.
 
 ### What `init` Configures Automatically
-- Builds TypeScript, the MCP App viewer bundle, and the Web UI bundles
-- Registers MCP tools in `~/.gemini/antigravity-ide/mcp_config.json` (also detects Claude Code, Cursor, and Windsurf)
-- Configures lifecycle hooks in `~/.gemini/config/hooks.json`
-- Installs the `/mem-search` skill to `~/.gemini/config/skills/mem-search/SKILL.md`
-- Installs the daemon auto-start rule to `~/.gemini/config/rules/antigravity-memory.md`
-- Initializes the local SQLite database at `~/.antigravity-mem/memory.db`
+
+- Builds TypeScript, the MCP App viewer bundle, and the Web UI bundles.
+- Installs the Antigravity plugin at `~/.gemini/config/plugins/antigravity-memory/` (`plugin.json`, `assets/logo.svg`, `mcp_config.json`, `hooks.json`, `rules/AGENTS.md`, `skills/mem-search/SKILL.md`) and removes legacy loose duplicates.
+- Registers the `antigravity-memory` MCP server in detected IDEs (`~/.gemini/antigravity-ide/mcp_config.json`, `~/.gemini/antigravity/mcp_config.json`, Claude Code, Cursor, and Windsurf).
+- Initializes the local SQLite database at `~/.antigravity-mem/memory.db`.
 
 ---
 
-## Progressive Retrieval (Saving Context Tokens)
+## How Memory Works (Token-Efficient Retrieval)
 
-Instead of dumping megabytes of raw logs into your prompt, Antigravity Memory uses a **3-step retrieval flow** (also available via `/mem-search`):
+To keep prompt overhead minimal, Antigravity Memory separates **start-once injection** from **on-the-fly deep recall**:
 
-1. **`memory_search_index`** — Search FTS5 + semantic index for lightweight matching IDs (`obs_...`, `note_...`, `sess_...`).
-2. **`memory_timeline`** — Inspect the chronological window around any observation anchor.
-3. **`memory_get_observations` / `memory_get_notes` / `memory_get_session`** — Fetch full payloads only for the specific items you need.
+1. **Start-Once Injection (`SessionStart` / `PreInvocation`)** — Injects a compact header containing active rules, the current session state (`sessionId`), and 1–2 line recent session summaries.
+2. **3-Step Progressive Retrieval (`/mem-search`)** — When your agent needs deeper history:
+   - **`memory_search_index`** — Query the FTS5 + semantic index for lightweight matching IDs (`obs_...`, `note_...`, `sess_...`).
+   - **`memory_timeline`** — Inspect the chronological window around any observation anchor.
+   - **`memory_get_observations` / `memory_get_notes` / `memory_get_session`** — Fetch full payloads only for the specific items needed (or call `memory_get_context` for a full project summary).
 
 ---
 
 ## Web Viewer & Embedded MCP App
 
-Start the background daemon & web dashboard:
+Start the background daemon and web dashboard:
+
 ```bash
 antigravity-mem daemon
 ```
-Open **[http://127.0.0.1:37788](http://127.0.0.1:37788)** in your browser, or ask your agent to call `memory_open_viewer` to open the interactive Memory Viewer directly inside the IDE side pane.
+
+Open **[http://127.0.0.1:37788](http://127.0.0.1:37788)** in your browser, or ask your agent to call `memory_open_viewer` to open the interactive Memory Viewer directly inside the IDE side pane or global sidebar.
+
+Available views: **Feed**, **Work View**, **Sessions**, **Notes**, **Rules**, **Story**, and **Search**.
 
 ---
 
@@ -95,39 +105,58 @@ Open **[http://127.0.0.1:37788](http://127.0.0.1:37788)** in your browser, or as
 
 | Category | Tools |
 | :--- | :--- |
-| **Session Lifecycle** | `memory_session_start`, `memory_get_or_start_session`, `memory_end_session`, `memory_session_status`, `memory_set_title` |
+| **Session Lifecycle** | `memory_session_start`, `memory_end_session`, `memory_session_status`, `memory_set_title` |
 | **Capture & Notes** | `memory_save_note`, `memory_observe` |
-| **Layered Retrieval** | `memory_search_index`, `memory_timeline`, `memory_get_observations`, `memory_get_notes`, `memory_get_session`, `memory_get_context`, `memory_important` |
+| **Progressive Retrieval** | `memory_search_index`, `memory_timeline`, `memory_get_observations`, `memory_get_notes`, `memory_get_session`, `memory_get_context`, `memory_important` |
 | **Management** | `memory_list_sessions`, `memory_delete_session`, `memory_cleanup_sessions` |
 | **Interactive UI** | `memory_open_viewer` |
 
 ---
 
-## CLI Commands
+## CLI Reference
 
 | Command | Description |
 | :--- | :--- |
-| `antigravity-mem init` | Run the setup wizard (hooks, MCP config, skills, rules) |
-| `antigravity-mem verify` | Check database, API keys, and hook configuration |
-| `antigravity-mem daemon` | Start worker daemon & web dashboard (`:37788`) |
+| `antigravity-mem init` | Run the setup wizard (plugin, hooks, MCP config, skills, rules, DB) |
+| `antigravity-mem verify` | Check database, API keys, and hook/MCP configuration |
+| `antigravity-mem daemon` | Start the background worker daemon & web dashboard (`:37788`) |
 | `antigravity-mem mcp-serve` | Start the MCP stdio server |
-| `antigravity-mem stats` | Show total sessions, observations, notes, and token savings |
+| `antigravity-mem stats` | Show total sessions, observations, notes, and estimated token savings |
 | `antigravity-mem context -p .` | Preview memory context injected for a project |
 | `antigravity-mem compress` | Run compression on pending observations |
 | `antigravity-mem summarize` | Summarize a session on demand |
 
 ---
 
-## Configuration (Optional)
+## Configuration
 
 Set via environment variables or in your MCP config (`~/.gemini/antigravity-ide/mcp_config.json`):
 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
 | `GEMINI_API_KEY` | *(None)* | Gemini API key (falls back to local `agy` CLI if omitted) |
-| `GEMINI_MODEL` | `gemini-2.5-flash-lite` | Model used for compression and summarization |
+| `GEMINI_MODEL` | `gemini-flash-latest` | Model used for compression and summarization |
+| `AGY_MODEL` | *(Auto-detected)* | Explicit model override when using the local `agy` CLI |
 | `ANTIGRAVITY_MEM_PORT` | `37788` | Web viewer and worker daemon port |
 | `ANTIGRAVITY_MEM_DB` | `~/.antigravity-mem/memory.db` | SQLite database file location |
+| `ANTIGRAVITY_MEM_RULES_PATH` | `~/.gemini/config/rules/my-rules.md` | Path to user rules synced into memory |
+| `ANTIGRAVITY_MEM_SKIP_HOOKS` | *(Unset)* | Set to `1` to temporarily bypass lifecycle hooks |
+
+---
+
+## Development & Testing
+
+```bash
+# Build TypeScript, MCP App bundle, and Web UI bundles
+npm run build
+
+# Run end-to-end phase tests
+npm test
+
+# Run unit and architecture tests
+npm run test:unit
+npm run test:architecture
+```
 
 ---
 
