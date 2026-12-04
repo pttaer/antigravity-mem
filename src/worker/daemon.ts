@@ -206,6 +206,7 @@ export class MemoryDaemon {
   private static readonly MAX_COMPRESSION_CONCURRENCY = 2;
   private conversationToSession: Map<string, string> = new Map();
   private injectedContextForConversation: Set<string> = new Set();
+  private lastInjectedByProject: Map<string, { conversationId: string; sessionId: string; at: number }> = new Map();
   private sessionCharBudget: Map<string, number> = new Map();
   private lastPendingToolCall: Map<string, { name: string; args: any; timestamp: number }> = new Map();
   private turnToolBuffer: Map<string, TurnToolCallInput[]> = new Map();
@@ -784,7 +785,19 @@ export class MemoryDaemon {
 
     // Session may already have been finalized concurrently — avoid re-summarizing.
     const stillActive = this.db.getSession(sessionId);
-    if (!stillActive || stillActive.status !== 'active') return stillActive?.summary;
+    if (!stillActive || stillActive.status !== 'active') {
+      if (stillActive && targetStatus === 'completed' && stillActive.status === 'summarized') {
+        this.db.endSession(sessionId, stillActive.summary || '', 'completed');
+      }
+      this.conversationToSession.delete(conversationId);
+      this.injectedContextForConversation.delete(conversationId);
+      this.sessionCharBudget.delete(sessionId);
+      this.turnPromptBuffer.delete(conversationId);
+      if (this.activeAgents.delete(conversationId)) {
+        this.broadcastMessage({ type: 'agent_status', liveStatus: this.getLiveAgentStatus(), timestamp: Date.now() });
+      }
+      return stillActive?.summary;
+    }
 
     try {
       const summary = await this.summarizer.summarize(sessionId);
@@ -1502,6 +1515,8 @@ Antigravity Memory automatically captures what your agent does during sessions, 
         recentLimit: this.settings.recentLimit,
         injectApprovedRules: this.settings.injectApprovedRules,
         excludeSessionId: session.id,
+        currentSessionId: session.id,
+        mode: 'start',
       });
 
       this.log('HOOK', `SessionStart: prompt="${userPrompt.replace(/\s+/g, ' ').slice(0, 80) || '(empty)'}"`, { conversationId, projectPath });
@@ -1512,6 +1527,11 @@ Antigravity Memory automatically captures what your agent does during sessions, 
       }
 
       this.injectedContextForConversation.add(conversationId);
+      this.lastInjectedByProject.set(path.normalize(projectPath).toLowerCase(), {
+        conversationId,
+        sessionId: session.id,
+        at: Date.now(),
+      });
       this.log('HOOK', `[ALIGNMENT] SessionStart injected ${context.length} chars memory context`, { conversationId });
 
       return this.sendJson(res, 200, {
@@ -1570,6 +1590,8 @@ Antigravity Memory automatically captures what your agent does during sessions, 
         recentLimit: this.settings.recentLimit,
         injectApprovedRules: this.settings.injectApprovedRules,
         excludeSessionId: session.id,
+        currentSessionId: session.id,
+        mode: 'start',
       });
 
       if (!context || context.includes('No prior memory for this project.')) {
@@ -1577,6 +1599,11 @@ Antigravity Memory automatically captures what your agent does during sessions, 
       }
 
       this.injectedContextForConversation.add(conversationId);
+      this.lastInjectedByProject.set(path.normalize(projectPath).toLowerCase(), {
+        conversationId,
+        sessionId: session.id,
+        at: Date.now(),
+      });
       this.log('HOOK', `[ALIGNMENT] Injected ${context.length} chars memory context into prompt`, { conversationId });
 
       return this.sendJson(res, 200, {
@@ -1697,15 +1724,15 @@ Antigravity Memory automatically captures what your agent does during sessions, 
         const existingTimer = this.pendingFinalize.get(conversationId);
         if (existingTimer) clearTimeout(existingTimer);
 
-        this.log('Daemon', `Stop hook received — synthesizing turn in ${turnFlushDelayMs}ms and finalizing session ${sessionId} after ${this.stopDebounceMs / 1000}s idle`, { conversationId });
+        this.log('Daemon', `Stop hook received — synthesizing turn in ${turnFlushDelayMs}ms; keeping session ${sessionId} active until SessionEnd`, { conversationId });
 
         const timer = setTimeout(async () => {
           this.pendingFinalize.delete(conversationId);
           try {
-            this.log('Daemon', `Auto-summarizing session ${sessionId} after idle timeout...`);
-            await this.finalizeConversationSession(conversationId, sessionId!, 'summarized');
+            await this.flushTurnForConversation(conversationId, sessionId!);
+            await this.finalizeWorkViewForSession(sessionId!, true);
           } catch (err: any) {
-            this.log('Daemon', 'Stop summarization failed', { error: err.message });
+            this.log('Daemon', 'Stop idle work-view update failed', { error: err?.message });
           }
         }, this.stopDebounceMs);
         this.pendingFinalize.set(conversationId, timer);
@@ -1767,6 +1794,8 @@ Antigravity Memory automatically captures what your agent does during sessions, 
         currentPrompt: userPrompt,
         recentLimit: this.settings.recentLimit,
         injectApprovedRules: this.settings.injectApprovedRules,
+        currentSessionId: activeSession?.id,
+        mode: 'start',
       });
 
       if (!context || context.includes('No prior memory for this project.')) {
@@ -1788,14 +1817,29 @@ Antigravity Memory automatically captures what your agent does during sessions, 
     if (req.method === 'POST' && url.pathname === '/api/mcp/context-status') {
       const body = await this.parseBody(req);
       const conversationId = typeof body.conversationId === 'string' ? body.conversationId.trim() : '';
-      if (!conversationId) {
-        return this.sendJson(res, 200, { injected: false });
+      const projectPath = typeof body.projectPath === 'string' ? body.projectPath.trim() : '';
+      if (conversationId) {
+        const alreadyInjected = this.injectedContextForConversation.has(conversationId);
+        if (body.markInjected === true) {
+          this.injectedContextForConversation.add(conversationId);
+        }
+        return this.sendJson(res, 200, {
+          injected: alreadyInjected,
+          sessionId: this.conversationToSession.get(conversationId),
+        });
       }
-      const alreadyInjected = this.injectedContextForConversation.has(conversationId);
-      if (body.markInjected === true) {
-        this.injectedContextForConversation.add(conversationId);
+      if (projectPath) {
+        const key = path.normalize(projectPath).toLowerCase();
+        const recent = this.lastInjectedByProject.get(key);
+        const isFresh = Boolean(recent && Date.now() - recent.at < 10 * 60 * 1000);
+        if (isFresh && recent && this.injectedContextForConversation.has(recent.conversationId)) {
+          const active = this.db.getSession(recent.sessionId);
+          if (active && active.status === 'active') {
+            return this.sendJson(res, 200, { injected: true, sessionId: active.id });
+          }
+        }
       }
-      return this.sendJson(res, 200, { injected: alreadyInjected });
+      return this.sendJson(res, 200, { injected: false });
     }
 
     if (req.method === 'POST' && url.pathname === '/api/mcp/compress') {

@@ -550,7 +550,7 @@ export async function runInit(opts: { yes?: boolean } = {}) {
   log('  2. Restart your IDE(s)');
   log('  3. Start coding — memory tools are auto-available');
   log('  4. Your AI assistant can now call:');
-  log('     • memory_get_or_start_session — begin/resume tracking a task');
+  log('     • memory_session_start — begin/resume tracking a task');
   log('     • memory_save_note           — capture prompt/response pairs');
   log('     • memory_observe             — record code changes');
   log('     • memory_end_session         — summarize & compress');

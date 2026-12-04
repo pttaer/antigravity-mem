@@ -8,6 +8,8 @@ export interface BuildContextOptions {
   searchLimit?: number;
   injectApprovedRules?: boolean;
   excludeSessionId?: string;
+  currentSessionId?: string;
+  mode?: 'start' | 'full';
 }
 
 /**
@@ -135,7 +137,8 @@ export function formatToolTitle(
 
 const MAX_NOTES_PER_SESSION = 3;
 const MAX_PROSE_SUMMARY_CHARS = 220; // fallback only, when summary_json is absent
-const MAX_CONTEXT_CHARS = 2400; // ~600 tokens
+const MAX_START_CONTEXT_CHARS = 1200; // ~300 tokens for Start-Once hook injection
+const MAX_CONTEXT_CHARS = 2400; // ~600 tokens for explicit on-the-fly full context
 const MAX_INDEX_OBSERVATIONS = 15;
 
 const TYPE_GLYPHS: Record<string, string> = {
@@ -267,7 +270,16 @@ function isGenericPrompt(prompt?: string): boolean {
 export class ContextManager {
   constructor(private db: MemoryDatabase) { }
 
-  buildContext({ projectPath, currentPrompt = '', recentLimit = 3, searchLimit = 2, injectApprovedRules = true, excludeSessionId }: BuildContextOptions): string {
+  buildContext({
+    projectPath,
+    currentPrompt = '',
+    recentLimit = 3,
+    searchLimit = 2,
+    injectApprovedRules = true,
+    excludeSessionId,
+    currentSessionId,
+    mode = 'start'
+  }: BuildContextOptions): string {
     const candidateRecent = this.db.getRecentSessions(projectPath, Math.max(recentLimit * 3, 15));
     const candidateRelevant = currentPrompt
       ? this.db.searchSessionsRanked(projectPath, currentPrompt, Math.max(searchLimit * 2, 6))
@@ -295,7 +307,7 @@ export class ContextManager {
     const sessions = this.deduplicate([...filteredRecent, ...filteredRelevant]);
     const includedSessionIds = new Set(sessions.map((s) => s.id));
 
-    const relatedNotes = currentPrompt
+    const relatedNotes = mode === 'full' && currentPrompt
       ? this.db
         .searchNotes(projectPath, currentPrompt, 8)
         .filter((n) => n.session_id !== excludeSessionId && !includedSessionIds.has(n.session_id))
@@ -306,10 +318,22 @@ export class ContextManager {
       .filter((s) => s.id !== excludeSessionId)
       .slice(0, recentLimit);
 
-    const recentObservations = this.db.getRecentObservations(projectPath, MAX_INDEX_OBSERVATIONS, excludeSessionId);
+    const recentObservations = mode === 'full'
+      ? this.db.getRecentObservations(projectPath, MAX_INDEX_OBSERVATIONS, excludeSessionId)
+      : [];
     const activeRules = injectApprovedRules ? this.db.getApprovedBehavioralRules(projectPath) : [];
 
-    return this.formatContext(projectPath, sessions, relatedNotes, activeSessions, recentObservations, getNotes, activeRules);
+    return this.formatContext(
+      projectPath,
+      sessions,
+      relatedNotes,
+      activeSessions,
+      recentObservations,
+      getNotes,
+      activeRules,
+      mode,
+      currentSessionId
+    );
   }
 
   private isLowSignalSession(session: Session, noteCount: number): boolean {
@@ -340,7 +364,9 @@ export class ContextManager {
     activeSessions: Session[] = [],
     recentObservations: Observation[] = [],
     getNotes: (sessionId: string) => Note[] = (id) => this.db.getNotesForSession(id),
-    activeRules: Array<{ when_condition: string; then_behavior: string }> = []
+    activeRules: Array<{ when_condition: string; then_behavior: string }> = [],
+    mode: 'start' | 'full' = 'start',
+    currentSessionId?: string
   ): string {
     const activeWithCheckpoints = activeSessions
       .map((active) => ({ active, checkpoint: this.db.getLatestCheckpoint(active.id) }))
@@ -353,105 +379,136 @@ export class ContextManager {
       recentObservations.length === 0 &&
       activeRules.length === 0
     ) {
-      return 'No prior memory for this project.';
+      return currentSessionId
+        ? `No prior memory for this project. (session: ${currentSessionId})`
+        : 'No prior memory for this project.';
     }
 
     const projectLabel = path.basename(projectPath.replace(/[\\/]+$/, '')) || 'project';
     const parts: string[] = [];
-    parts.push(`# Antigravity Memory Context — [${projectLabel}]`);
-    parts.push('LEGEND: ! bugfix | ◆ feature | ○ discovery | ● change | ⚖ decision');
-    parts.push('Recall details on demand with `memory_search_index` -> `memory_timeline` -> `memory_get_observations` / `memory_get_notes` / `memory_get_session`.');
+    parts.push(`# Memory [${projectLabel}]${currentSessionId ? ` (session: ${currentSessionId})` : ''}`);
+    if (mode === 'full') {
+      parts.push('LEGEND: ! bugfix | ◆ feature | ○ discovery | ● change | ⚖ decision');
+    }
+    parts.push('Recall on demand: `memory_search_index` -> `memory_timeline` / `memory_get_notes` / `memory_get_session`.');
 
     if (activeRules.length > 0) {
       parts.push('\n## Active Rules (MY-RULES)');
       let ruleChars = 0;
       for (const r of activeRules.slice(0, 8)) {
         const line = `- When ${r.when_condition} → ${r.then_behavior}`;
-        if (ruleChars + line.length > 600) break;
+        if (ruleChars + line.length > 500) break;
         parts.push(line);
         ruleChars += line.length + 1;
       }
     }
 
     for (const { active, checkpoint } of activeWithCheckpoints) {
-      parts.push(`\n## Session in progress (started ${new Date(active.created_at).toISOString().split('T')[0]})`);
+      parts.push(`\n## Session in progress (${active.id})`);
       if (active.user_prompt && !isGenericPrompt(active.user_prompt)) {
-        parts.push(`Task: ${active.user_prompt}`);
+        parts.push(`Task: ${compactText(active.user_prompt, 120)}`);
       }
       parts.push(`So far: ${checkpoint.summary.length > MAX_PROSE_SUMMARY_CHARS ? checkpoint.summary.slice(0, MAX_PROSE_SUMMARY_CHARS) + '…' : checkpoint.summary}`);
     }
 
-    // Reserve headroom for the observation index and related notes when present.
-    const reserveForTail = (recentObservations.length > 0 ? 650 : 0) + (relatedNotes.length > 0 ? 350 : 0);
-    const sessionCharCeiling = Math.max(900, MAX_CONTEXT_CHARS - reserveForTail);
+    const budgetCap = mode === 'start' ? MAX_START_CONTEXT_CHARS : MAX_CONTEXT_CHARS;
 
-    sessions.forEach((session, idx) => {
-      const currentLength = parts.join('\n').length;
-      if (idx > 0 && currentLength >= sessionCharCeiling) return;
+    if (mode === 'start') {
+      if (sessions.length > 0) {
+        parts.push('\n## Recent Sessions');
+        for (const session of sessions) {
+          if (parts.join('\n').length >= budgetCap - 80) break;
+          const date = new Date(session.created_at).toISOString().split('T')[0];
+          const task = session.custom_title
+            ? compactText(session.custom_title, 70)
+            : (session.user_prompt && !isGenericPrompt(session.user_prompt) ? compactText(session.user_prompt, 70) : 'No prompt');
+          let tail = '';
+          if (session.summary_json) {
+            try {
+              const s = JSON.parse(session.summary_json) as { filesChanged?: string[]; openItems?: string[] };
+              const bits: string[] = [];
+              if (s.filesChanged?.length) bits.push(`files: ${s.filesChanged.slice(0, 3).join(', ')}`);
+              if (s.openItems?.length) bits.push(`open: ${compactText(s.openItems[0], 60)}`);
+              if (bits.length) tail = ` (${bits.join('; ')})`;
+            } catch { /* ignore */ }
+          } else if (session.summary) {
+            tail = ` — ${compactText(session.summary, 90)}`;
+          }
+          parts.push(`- ${date} [${session.status}] ${session.id}: ${task}${tail}`);
+        }
+      }
+    } else {
+      // Reserve headroom for the observation index and related notes when present.
+      const reserveForTail = (recentObservations.length > 0 ? 650 : 0) + (relatedNotes.length > 0 ? 350 : 0);
+      const sessionCharCeiling = Math.max(900, budgetCap - reserveForTail);
 
-      const date = new Date(session.created_at).toISOString().split('T')[0];
-      parts.push(`\n## Session ${date} [${session.status}] (${session.id})`);
-      if (session.user_prompt && !isGenericPrompt(session.user_prompt)) {
-        parts.push(`Task: ${session.user_prompt}`);
+      sessions.forEach((session, idx) => {
+        const currentLength = parts.join('\n').length;
+        if (idx > 0 && currentLength >= sessionCharCeiling) return;
+
+        const date = new Date(session.created_at).toISOString().split('T')[0];
+        parts.push(`\n## Session ${date} [${session.status}] (${session.id})`);
+        if (session.user_prompt && !isGenericPrompt(session.user_prompt)) {
+          parts.push(`Task: ${session.user_prompt}`);
+        }
+
+        let usedStructured = false;
+        if (session.summary_json) {
+          try {
+            const s = JSON.parse(session.summary_json) as { filesChanged?: string[]; investigated?: string[]; learned?: string[]; openItems?: string[] };
+            if (s.filesChanged?.length) { parts.push(`Files: ${s.filesChanged.join(', ')}`); usedStructured = true; }
+            if (s.investigated?.length) { parts.push(`Investigated: ${s.investigated.join('; ')}`); usedStructured = true; }
+            if (s.learned?.length) { parts.push(`Learned: ${s.learned.join('; ')}`); usedStructured = true; }
+            if (s.openItems?.length) { parts.push(`Open: ${s.openItems.join('; ')}`); usedStructured = true; }
+          } catch { /* fall through to prose below */ }
+        }
+        if (!usedStructured && session.summary) {
+          const prose = session.summary.trim();
+          parts.push(prose.length > MAX_PROSE_SUMMARY_CHARS ? prose.slice(0, MAX_PROSE_SUMMARY_CHARS) + '…' : prose);
+        }
+
+        const notes = getNotes(session.id).slice(-MAX_NOTES_PER_SESSION);
+        if (notes.length > 0) {
+          parts.push('\n### Key Actions');
+          notes.forEach((note: Note) => {
+            if (note.ai_response) parts.push(`- ${note.ai_response}`);
+            if (note.annotation) parts.push(`  Note: ${note.annotation}`);
+          });
+        }
+
+        const statusParts: string[] = [];
+        if (session.total_observations) statusParts.push(`${session.total_observations} changes captured`);
+        if (session.tokens_saved) statusParts.push(`~${session.tokens_saved} tokens saved`);
+        if (statusParts.length > 0) parts.push(`\n${statusParts.join(' · ')}`);
+      });
+
+      if (recentObservations.length > 0) {
+        this.appendObservationIndex(parts, projectPath, recentObservations);
       }
 
-      let usedStructured = false;
-      if (session.summary_json) {
-        try {
-          const s = JSON.parse(session.summary_json) as { filesChanged?: string[]; investigated?: string[]; learned?: string[]; openItems?: string[] };
-          if (s.filesChanged?.length) { parts.push(`Files: ${s.filesChanged.join(', ')}`); usedStructured = true; }
-          if (s.investigated?.length) { parts.push(`Investigated: ${s.investigated.join('; ')}`); usedStructured = true; }
-          if (s.learned?.length) { parts.push(`Learned: ${s.learned.join('; ')}`); usedStructured = true; }
-          if (s.openItems?.length) { parts.push(`Open: ${s.openItems.join('; ')}`); usedStructured = true; }
-        } catch { /* fall through to prose below */ }
-      }
-      if (!usedStructured && session.summary) {
-        const prose = session.summary.trim();
-        parts.push(prose.length > MAX_PROSE_SUMMARY_CHARS ? prose.slice(0, MAX_PROSE_SUMMARY_CHARS) + '…' : prose);
-      }
-
-      const notes = getNotes(session.id).slice(-MAX_NOTES_PER_SESSION);
-      if (notes.length > 0) {
-        parts.push('\n### Key Actions');
-        notes.forEach((note: Note) => {
+      if (relatedNotes.length > 0) {
+        parts.push('\n## Related Past Notes');
+        parts.push('These notes from older sessions matched your current query:');
+        const seenSessions = new Set<string>();
+        relatedNotes.forEach((note) => {
+          const date = new Date(note.session_created_at).toISOString().split('T')[0];
+          const sessionLabel = note.session_user_prompt
+            ? `"${note.session_user_prompt}"`
+            : note.session_id;
+          if (!seenSessions.has(note.session_id)) {
+            parts.push(`\n### From session ${date} — ${sessionLabel}`);
+            seenSessions.add(note.session_id);
+          }
           if (note.ai_response) parts.push(`- ${note.ai_response}`);
           if (note.annotation) parts.push(`  Note: ${note.annotation}`);
         });
       }
-
-      const statusParts: string[] = [];
-      if (session.total_observations) statusParts.push(`${session.total_observations} changes captured`);
-      if (session.tokens_saved) statusParts.push(`~${session.tokens_saved} tokens saved`);
-      if (statusParts.length > 0) parts.push(`\n${statusParts.join(' · ')}`);
-    });
-
-    if (recentObservations.length > 0) {
-      this.appendObservationIndex(parts, projectPath, recentObservations);
     }
 
-    if (relatedNotes.length > 0) {
-      parts.push('\n## Related Past Notes');
-      parts.push('These notes from older sessions matched your current query:');
-      const seenSessions = new Set<string>();
-      relatedNotes.forEach((note) => {
-        const date = new Date(note.session_created_at).toISOString().split('T')[0];
-        const sessionLabel = note.session_user_prompt
-          ? `"${note.session_user_prompt}"`
-          : note.session_id;
-        if (!seenSessions.has(note.session_id)) {
-          parts.push(`\n### From session ${date} — ${sessionLabel}`);
-          seenSessions.add(note.session_id);
-        }
-        if (note.ai_response) parts.push(`- ${note.ai_response}`);
-        if (note.annotation) parts.push(`  Note: ${note.annotation}`);
-      });
-    }
-
-    parts.push('\n--\nRespond using this context; do not ask the user to restate it.');
     const result = parts.join('\n');
 
-    if (result.length > MAX_CONTEXT_CHARS) {
-      return result.slice(0, MAX_CONTEXT_CHARS) + '\n…[context truncated to stay small — older/less relevant sessions omitted]';
+    if (result.length > budgetCap) {
+      return result.slice(0, budgetCap) + '\n…[truncated — use memory_search_index for details]';
     }
     return result;
   }

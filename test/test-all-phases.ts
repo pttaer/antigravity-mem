@@ -201,9 +201,9 @@ async function main() {
     console.log('✓ Phase 1 passed: Non-blocking worker queue keeps hook execution ultra-fast');
 
     // -------------------------------------------------------------
-    // Phase 5 Check: Stop hook auto-summarization on session end
+    // Phase 5 Check: Stop hook synthesizes turn & checkpoint while keeping session active
     // -------------------------------------------------------------
-    console.log('\n[Phase 5] Verifying Stop hook auto-summarization on model_stop...');
+    console.log('\n[Phase 5] Verifying Stop hook synthesizes turn without closing session...');
     const stopRes = await sendRequest('POST', '/hook/Stop', {
       conversationId: 'test-conv-123',
       terminationReason: 'model_stop',
@@ -211,22 +211,30 @@ async function main() {
     });
     assert.strictEqual(stopRes.decision, 'allow');
 
-    // Poll for the daemon's background summarizer to finish — it goes through
-    // agy for real now (no more instant fake text), so a fixed short sleep
-    // would flake depending on how long that real call takes.
-    const summarizeDeadline = Date.now() + 180_000;
-    let finalizedSession = db.getSession(currentSession.id);
-    while (finalizedSession?.status !== 'summarized' && Date.now() < summarizeDeadline) {
-      await new Promise((r) => setTimeout(r, 500));
-      finalizedSession = db.getSession(currentSession.id);
+    // Poll for the turn synthesis + incremental checkpoint to land.
+    const summarizeDeadline = Date.now() + 60_000;
+    let obsListAfterStop = db.getObservationsForSession(currentSession.id);
+    let checkpointAfterStop = db.getLatestCheckpoint(currentSession.id);
+    while ((obsListAfterStop.length < 1 || !checkpointAfterStop) && Date.now() < summarizeDeadline) {
+      await new Promise((r) => setTimeout(r, 300));
+      obsListAfterStop = db.getObservationsForSession(currentSession.id);
+      checkpointAfterStop = db.getLatestCheckpoint(currentSession.id);
     }
-    assert(finalizedSession, 'Session must exist');
-    assert.strictEqual(finalizedSession.status, 'summarized', 'Session must be summarized within 180s');
-    assert(finalizedSession.summary && finalizedSession.summary.length > 50, 'Session summary must be populated');
-    const obsListAfterStop = db.getObservationsForSession(currentSession.id);
+    const sessionAfterStop = db.getSession(currentSession.id);
+    assert(sessionAfterStop, 'Session must exist');
+    assert.strictEqual(sessionAfterStop.status, 'active', 'Stop hook must keep session active for the conversation');
     assert.strictEqual(obsListAfterStop.length, 1, 'Stop hook must synthesize the buffered turn into 1 consolidated observation');
     assert.strictEqual(obsListAfterStop[0].function_name, 'turn_synthesis');
-    console.log('✓ Phase 5 passed: Stop hook synthesized turn observation and generated session summary on model_stop');
+    assert(checkpointAfterStop, 'Stop hook must create an incremental checkpoint');
+
+    const endPhase5Res = await sendRequest('POST', '/hook/SessionEnd', {
+      conversationId: 'test-conv-123',
+    });
+    assert.strictEqual(endPhase5Res.ok, true, 'SessionEnd must return ok: true');
+    const finalizedSession = db.getSession(currentSession.id);
+    assert.strictEqual(finalizedSession?.status, 'completed', 'SessionEnd must finalize session to completed');
+    assert(finalizedSession?.summary && finalizedSession.summary.length > 50, 'Session summary must be populated');
+    console.log('✓ Phase 5 passed: Stop kept session active with turn_synthesis + checkpoint, SessionEnd completed it');
 
     // -------------------------------------------------------------
     // Phase 6 Check: Hardened summarizer robustness across 10 sessions
@@ -411,7 +419,7 @@ async function main() {
     assert.strictEqual(compactRes.repaired, true, 'Compact hook must report repaired: true');
     assert.ok(Array.isArray(compactRes.injectSteps) && compactRes.injectSteps.length === 1, 'Compact hook must re-inject context step');
     const repairedCtx: string = compactRes.injectSteps[0].ephemeralMessage;
-    assert.ok(repairedCtx.includes('Antigravity Memory Context'), 'Re-injected context must contain memory header');
+    assert.ok(repairedCtx.includes('# Memory ['), 'Re-injected context must contain memory header');
     assert.ok(repairedCtx.includes('Build compaction repair hook') || repairedCtx.includes('compact.ts'), 'Re-injected context must include active session checkpoint');
 
     const endRes = await sendRequest('POST', '/hook/SessionEnd', {

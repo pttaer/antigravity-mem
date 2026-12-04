@@ -360,6 +360,21 @@ const AuxPaneResponseSchema = {
   },
 };
 
+async function syncAttachedContext(): Promise<number> {
+  const selected = Object.values(state.selectedItems);
+  if (selected.length === 0) {
+    await app.updateModelContext({ content: [] });
+    state.hasPendingContext = false;
+    return 0;
+  }
+  const combined = selected
+    .map((s) => `[Memory ${s.kind}: ${s.title} (${s.id})]\n${s.body}`)
+    .join('\n\n---\n\n');
+  await app.updateModelContext({ content: [{ type: 'text', text: combined }] });
+  state.hasPendingContext = true;
+  return selected.length;
+}
+
 elFeed.addEventListener('click', async (ev) => {
   const target = ev.target as HTMLElement | null;
   if (!target) return;
@@ -434,12 +449,12 @@ elFeed.addEventListener('click', async (ev) => {
     return;
   }
 
-  const summaryBlock = `[Memory ${item.kind}: ${item.title} (${item.id})]\n${item.body}`;
   if (action === 'context' && state.canUpdateContext) {
-    await app.updateModelContext({ content: [{ type: 'text', text: summaryBlock }] });
-    state.hasPendingContext = true;
+    state.selectedItems[item.id] = { id: item.id, kind: item.kind, title: item.title, body: item.body };
+    const count = await syncAttachedContext();
     renderSelectionBar();
-    setStatus(`Attached "${item.title}" to next message context.`);
+    renderFeed();
+    setStatus(`Attached "${item.title}" (${count} item(s) in context).`);
   } else if (action === 'ask' && state.canMessage) {
     await app.sendMessage({
       role: 'user',
@@ -486,15 +501,10 @@ if (elSelectionBar) {
       renderSelectionBar();
       setStatus('Cleared attached context.');
     } else if (selAction === 'attach-selected' && state.canUpdateContext) {
-      const selected = Object.values(state.selectedItems);
-      if (selected.length === 0) return;
-      const combined = selected
-        .map((s) => `[Memory ${s.kind}: ${s.title} (${s.id})]\n${s.body}`)
-        .join('\n\n---\n\n');
-      await app.updateModelContext({ content: [{ type: 'text', text: combined }] });
-      state.hasPendingContext = true;
+      const count = await syncAttachedContext();
+      if (count === 0) return;
       renderSelectionBar();
-      setStatus(`Attached ${selected.length} memory item(s) to next message context.`);
+      setStatus(`Attached ${count} memory item(s) to next message context.`);
     }
   });
 }
@@ -523,6 +533,8 @@ elPager.addEventListener('click', (ev) => {
 elProject.addEventListener('change', () => {
   state.projectPath = elProject.value;
   state.offset = 0;
+  state.selectedItems = {};
+  renderSelectionBar();
   void refreshAll();
 });
 

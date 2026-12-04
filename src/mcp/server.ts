@@ -23,6 +23,13 @@ const APP_MIME_TYPE = 'text/html;profile=mcp-app';
 const DAEMON_PORT = Number(process.env.ANTIGRAVITY_MEM_PORT || process.env.PORT || 37788);
 const MCP_SYNC_TIMEOUT_MS = 25_000;
 
+function resolveScopedProjectPath(projectPath?: string): string {
+  const trimmed = (projectPath || '').trim();
+  if (trimmed.toLowerCase() === 'all') return 'all';
+  if (trimmed) return trimmed;
+  return process.cwd();
+}
+
 // DB path: prefer env var (set by MCP config), fallback to ~/.antigravity-mem/memory.db
 const dbPath = process.env.ANTIGRAVITY_MEM_DB || path.join(os.homedir(), '.antigravity-mem', 'memory.db');
 const dataDir = path.dirname(dbPath);
@@ -68,9 +75,16 @@ async function postToDaemon<T = any>(
   }
 }
 
-function formatArgsPreview(argsStr?: string, maxLen = 2000): string {
+function formatArgsPreview(argsStr?: string, maxLen = 800): string {
   if (!argsStr) return '';
   return argsStr.length > maxLen ? argsStr.slice(0, maxLen) + '…' : argsStr;
+}
+
+const MAX_MCP_TOOL_OUTPUT_CHARS = 4000;
+
+function capToolOutput(text: string, maxChars = MAX_MCP_TOOL_OUTPUT_CHARS): string {
+  if (text.length <= maxChars) return text;
+  return text.slice(0, maxChars) + `\n…[truncated ${text.length - maxChars} chars — narrow your query or fetch fewer IDs]`;
 }
 
 let cachedViewerHtml: { path: string; mtimeMs: number; html: string } | null = null;
@@ -545,49 +559,6 @@ server.registerTool(
   }
 );
 
-// ─── Tool: Get or start active session ──────────────────────────────────────
-
-server.registerTool(
-  'memory_get_or_start_session',
-  {
-    description: 'Return the active session for a project, or start one if none exists. Automatically closes sessions that have been active for more than 24 hours.',
-    inputSchema: {
-      projectPath: z.string().describe('Absolute path to the project directory'),
-      userPrompt: z.string().optional().describe('If creating, initial user prompt'),
-      conversationId: z.string().optional().describe('This conversation\'s unique identifier, if known — ensures this session is not shared with a different concurrent conversation on the same project'),
-    },
-  },
-  async ({ projectPath, userPrompt, conversationId }) => {
-    try {
-      const existing = conversationId
-        ? db.getActiveSessionForConversation(conversationId)
-        : db.getActiveSession(projectPath);
-      if (existing) {
-        const isStale = Date.now() - existing.created_at > MemoryDatabase.STALE_SESSION_MS;
-        if (isStale) {
-          db.closeStaleActiveSessions(existing.project_path || projectPath);
-          const session = db.createSession(projectPath, userPrompt, conversationId);
-          void postToDaemon('/api/mcp/event', { type: 'session_started', sessionId: session.id }, 500);
-          return {
-            content: [{ type: 'text' as const, text: `Previous session was stale (>24h old) — auto-closed. New session started: ${session.id}` }],
-          };
-        }
-        return {
-          content: [{ type: 'text' as const, text: `Active session found: ${existing.id}` }],
-        };
-      }
-      const session = db.createSession(projectPath, userPrompt, conversationId);
-      void postToDaemon('/api/mcp/event', { type: 'session_started', sessionId: session.id }, 500);
-      return {
-        content: [{ type: 'text' as const, text: `No active session found. Started new session: ${session.id}` }],
-      };
-    } catch (err: any) {
-      console.error('[MCP] memory_get_or_start_session error:', err.message);
-      return { content: [{ type: 'text' as const, text: `Error: ${err.message}` }], isError: true };
-    }
-  }
-);
-
 // ─── Tool: Save a note (prompt + response capture) ──────────────────────────
 
 server.registerTool(
@@ -638,6 +609,7 @@ server.registerTool(
       const ctx = contextBuilder.buildContext({
         projectPath,
         currentPrompt: currentPrompt || '',
+        mode: 'full',
       });
       return { content: [{ type: 'text' as const, text: ctx }] };
     } catch (err: any) {
@@ -661,38 +633,53 @@ server.registerTool(
   },
   async ({ projectPath, userPrompt, conversationId }) => {
     try {
-      let sessionLine: string;
-      let activeSessionId: string;
-      const existing = conversationId
-        ? db.getActiveSessionForConversation(conversationId)
-        : db.getActiveSession(projectPath);
-      if (existing) {
-        const isStale = Date.now() - existing.created_at > MemoryDatabase.STALE_SESSION_MS;
-        if (isStale) {
-          db.closeStaleActiveSessions(existing.project_path || projectPath);
+      let sessionLine = '';
+      let activeSessionId = '';
+      let alreadyInjected = false;
+
+      if (conversationId) {
+        const existing = db.getActiveSessionForConversation(conversationId);
+        if (existing) {
+          const isStale = Date.now() - existing.created_at > MemoryDatabase.STALE_SESSION_MS;
+          if (isStale) {
+            db.closeStaleActiveSessions(existing.project_path || projectPath);
+            const session = db.createSession(projectPath, userPrompt, conversationId);
+            activeSessionId = session.id;
+            void postToDaemon('/api/mcp/event', { type: 'session_started', sessionId: session.id }, 500);
+            sessionLine = `Previous session was stale (>24h old) — auto-closed. New session started: ${session.id}`;
+          } else {
+            activeSessionId = existing.id;
+            sessionLine = `Active session found: ${existing.id}`;
+          }
+        } else {
           const session = db.createSession(projectPath, userPrompt, conversationId);
           activeSessionId = session.id;
           void postToDaemon('/api/mcp/event', { type: 'session_started', sessionId: session.id }, 500);
-          sessionLine = `Previous session was stale (>24h old) — auto-closed. New session started: ${session.id}`;
-        } else {
-          activeSessionId = existing.id;
-          sessionLine = `Active session found: ${existing.id}`;
+          sessionLine = `No active session found. Started new session: ${session.id}`;
         }
-      } else {
-        const session = db.createSession(projectPath, userPrompt, conversationId);
-        activeSessionId = session.id;
-        void postToDaemon('/api/mcp/event', { type: 'session_started', sessionId: session.id }, 500);
-        sessionLine = `No active session found. Started new session: ${session.id}`;
-      }
 
-      let alreadyInjected = false;
-      if (conversationId) {
         const statusRes = await postToDaemon<{ injected: boolean }>(
           '/api/mcp/context-status',
           { conversationId, markInjected: true },
           400
         );
         alreadyInjected = Boolean(statusRes.ok && statusRes.data?.injected);
+      } else {
+        const statusRes = await postToDaemon<{ injected: boolean; sessionId?: string }>(
+          '/api/mcp/context-status',
+          { projectPath },
+          400
+        );
+        if (statusRes.ok && statusRes.data?.injected && statusRes.data.sessionId) {
+          alreadyInjected = true;
+          activeSessionId = statusRes.data.sessionId;
+          sessionLine = `Active session from hook: ${activeSessionId}`;
+        } else {
+          const session = db.createSession(projectPath, userPrompt);
+          activeSessionId = session.id;
+          void postToDaemon('/api/mcp/event', { type: 'session_started', sessionId: session.id }, 500);
+          sessionLine = `Started new session: ${session.id}`;
+        }
       }
 
       const stats = db.getStats();
@@ -718,6 +705,8 @@ server.registerTool(
         recentLimit: settings.recentLimit,
         injectApprovedRules: settings.injectApprovedRules,
         excludeSessionId: activeSessionId,
+        currentSessionId: activeSessionId,
+        mode: 'start',
       });
       return { content: [{ type: 'text' as const, text: `${sessionLine}${statsLine}\n\n${ctx}` }] };
     } catch (err: any) {
@@ -902,16 +891,17 @@ server.registerTool(
   {
     description: 'List recent coding sessions for a project (or all projects), including their status, summaries, and observation counts.',
     inputSchema: {
-      projectPath: z.string().optional().describe('Absolute path to the project directory, or omit/"all" for all projects'),
+      projectPath: z.string().optional().describe('Project path (defaults to current workspace if omitted), or "all" for all projects'),
       limit: z.number().optional().default(5).describe('Maximum number of sessions to return'),
       includeActive: z.boolean().optional().default(true).describe('Include still-active sessions in addition to completed/summarized ones'),
     },
   },
   async ({ projectPath, limit, includeActive }) => {
     try {
-      const sessions = db.getRecentSessions(projectPath, limit, includeActive);
+      const scopedProject = resolveScopedProjectPath(projectPath);
+      const sessions = db.getRecentSessions(scopedProject, limit, includeActive);
       if (sessions.length === 0) {
-        return { content: [{ type: 'text' as const, text: `No sessions found for ${projectPath || 'all projects'}` }] };
+        return { content: [{ type: 'text' as const, text: `No sessions found for ${scopedProject}` }] };
       }
       const lines = sessions.map((s) => formatSessionSummaryLines(s));
       return { content: [{ type: 'text' as const, text: `Recent sessions:\n${lines.join('\n\n')}` }] };
@@ -956,7 +946,7 @@ server.registerTool(
               .join('\n')
         );
       }
-      return { content: [{ type: 'text' as const, text: parts.join('\n\n') }] };
+      return { content: [{ type: 'text' as const, text: capToolOutput(parts.join('\n\n')) }] };
     } catch (err: any) {
       console.error('[MCP] memory_get_session error:', err.message);
       return { content: [{ type: 'text' as const, text: `Error: ${err.message}` }], isError: true };
@@ -1029,21 +1019,22 @@ server.registerTool(
   {
     description: 'Step 1 of 3: cheap index search across sessions/notes/observations. Returns id+type+title+snippet only — no full content. Drill down with memory_timeline(anchorId), memory_get_observations(ids), memory_get_notes(ids), or memory_get_session(sessionId).',
     inputSchema: {
-      projectPath: z.string().optional().describe('Project path to scope the search, or omit/"all" to search everything'),
+      projectPath: z.string().optional().describe('Project path (defaults to current workspace if omitted), or "all" to search everything'),
       query: z.string().describe('Search query (supports prefix* wildcards or "*" to browse recent)'),
       limit: z.number().optional().default(10).describe('Maximum number of index entries to return'),
     },
   },
   async ({ projectPath, query, limit }) => {
     try {
-      const keywordResults = db.searchIndex(projectPath, query, limit);
+      const scopedProject = resolveScopedProjectPath(projectPath);
+      const keywordResults = db.searchIndex(scopedProject, query, limit);
       let results = keywordResults;
 
       const isWildcardBrowse = /^[\s*]+$/.test(query);
       const queryVector = isWildcardBrowse ? null : await gemini.embedText(query);
       if (queryVector) {
         const semanticResults = db
-          .semanticSearch(projectPath, queryVector, limit)
+          .semanticSearch(scopedProject, queryVector, limit)
           .filter((r) => r.score >= 0.3)
           .map((r) => ({ ...r, score: r.score * 2 }));
         results = db.mergeIndexEntries([keywordResults, semanticResults], limit);
@@ -1068,13 +1059,14 @@ server.registerTool(
   {
     description: 'Return only high-signal notes (decisions, bug fixes, security) for a project (or all projects), newest first — skips generic discoveries/changes. Use this instead of memory_search_index when you want the handful of things that actually mattered, not everything.',
     inputSchema: {
-      projectPath: z.string().optional().describe('Absolute path to the project directory, or omit/"all" for all projects'),
+      projectPath: z.string().optional().describe('Project path (defaults to current workspace if omitted), or "all" for all projects'),
       limit: z.number().optional().default(20).describe('Maximum number of notes to return'),
     },
   },
   async ({ projectPath, limit }) => {
     try {
-      const notes = db.getImportantNotes(projectPath, limit);
+      const scopedProject = resolveScopedProjectPath(projectPath);
+      const notes = db.getImportantNotes(scopedProject, limit);
       if (notes.length === 0) {
         return { content: [{ type: 'text' as const, text: 'No high-signal notes found for this project.' }] };
       }
@@ -1138,7 +1130,7 @@ server.registerTool(
         return { content: [{ type: 'text' as const, text: 'No observations found for the given ids.' }] };
       }
       const lines = results.map((o) => formatObservationDetail(o));
-      return { content: [{ type: 'text' as const, text: lines.join('\n\n') }] };
+      return { content: [{ type: 'text' as const, text: capToolOutput(lines.join('\n\n')) }] };
     } catch (err: any) {
       console.error('[MCP] memory_get_observations error:', err.message);
       return { content: [{ type: 'text' as const, text: `Error: ${err.message}` }], isError: true };
@@ -1173,7 +1165,7 @@ server.registerTool(
         if (n.annotation) parts.push(`Annotation: ${n.annotation}`);
         return parts.join('\n');
       });
-      return { content: [{ type: 'text' as const, text: lines.join('\n\n') }] };
+      return { content: [{ type: 'text' as const, text: capToolOutput(lines.join('\n\n')) }] };
     } catch (err: any) {
       console.error('[MCP] memory_get_notes error:', err.message);
       return { content: [{ type: 'text' as const, text: `Error: ${err.message}` }], isError: true };

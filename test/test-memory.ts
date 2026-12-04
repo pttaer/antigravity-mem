@@ -168,12 +168,21 @@ async function runTests() {
   const contextManager = new ContextManager(db);
   const context = contextManager.buildContext({
     projectPath,
-    currentPrompt: 'We need to add rate limiting to the login endpoint'
+    currentPrompt: 'We need to add rate limiting to the login endpoint',
+    mode: 'full',
   });
-  assert(context.includes('Antigravity Memory Context'), 'Context contains header');
+  assert(context.includes('# Memory ['), 'Context contains header');
   assert(context.includes('auth/jwt.ts') || context.includes('Session'), 'Context contains session information');
   assert(context.includes('Investigated:') || context.includes('Learned:'), 'Context should include structured summary fields (Investigated/Learned from summary_json)');
   assert(!context.includes('Decisions:'), 'Context should not contain legacy "Decisions:" field');
+
+  const startContext = contextManager.buildContext({
+    projectPath,
+    currentPrompt: 'We need to add rate limiting to the login endpoint',
+  });
+  assert(startContext.includes('# Memory ['), 'Start context contains header');
+  assert(startContext.includes('## Recent Sessions'), 'Start context contains compact Recent Sessions');
+  assert(!startContext.includes('Investigated:'), 'Start context omits verbose Investigated section');
   console.log('✓ ContextManager generated context successfully:\n---\n' + context.slice(0, 200) + '...\n---');
 
   // 13. searchIndex: returns the matching entity's own id, not its parent session
@@ -573,12 +582,16 @@ async function runTests() {
   assert.strictEqual(recentObsRows.length, 1);
   assert.strictEqual(recentObsRows[0].id, indexedObs.id);
 
-  const indexCtx = task4ContextManager.buildContext({ projectPath: indexProj, currentPrompt: '' });
-  assert(!indexCtx.includes('Session started with intent:'), 'Low-signal boilerplate sessions must be filtered from startup context');
-  assert(indexCtx.includes('## Recent Activity Index'), 'Startup context must include Recent Activity Index');
-  assert(indexCtx.includes(indexedObs.id), 'Startup index must include obs_ ID for progressive recall');
-  assert(indexCtx.includes('src/auth.ts'), 'Startup index must group by relative file path');
-  assert(indexCtx.includes('Implemented PKCE verifier check'), 'Startup index must include compressed observation title');
+  const startCtx = task4ContextManager.buildContext({ projectPath: indexProj, currentPrompt: '' });
+  assert(!startCtx.includes('Session started with intent:'), 'Low-signal boilerplate sessions must be filtered from startup context');
+  assert(!startCtx.includes('## Recent Activity Index'), 'Start-Once context must omit Recent Activity Index to save tokens');
+
+  const indexCtx = task4ContextManager.buildContext({ projectPath: indexProj, currentPrompt: '', mode: 'full' });
+  assert(!indexCtx.includes('Session started with intent:'), 'Low-signal boilerplate sessions must be filtered from full context');
+  assert(indexCtx.includes('## Recent Activity Index'), 'Full context must include Recent Activity Index');
+  assert(indexCtx.includes(indexedObs.id), 'Full index must include obs_ ID for progressive recall');
+  assert(indexCtx.includes('src/auth.ts'), 'Full index must group by relative file path');
+  assert(indexCtx.includes('Implemented PKCE verifier check'), 'Full index must include compressed observation title');
   console.log('✓ updateSessionPrompt, boilerplate filtering, and dense observation index verified');
 
   // Signal filter: noise tools skipped, small payloads fast-compressed without LLM,
@@ -707,6 +720,7 @@ async function runTests() {
     projectPath: regProj,
     currentPrompt: '',
     excludeSessionId: curSess.id,
+    mode: 'full',
   });
   assert.ok(excludedCtx.includes('Read main.ts (L10–L45)'), 'prior session observation must appear with specific filename and range');
   assert.ok(excludedCtx.includes('create_issue: auth bug'), 'prior non-noise MCP call must appear with tool and arg');
